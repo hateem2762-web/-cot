@@ -1,0 +1,203 @@
+package dev.icode.mobile.data.phone
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
+import android.os.Build
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.icode.mobile.data.phone.shizuku.ShizukuShell
+import dev.icode.mobile.domain.phone.PhoneException
+import dev.icode.mobile.domain.phone.PhoneRefusals
+import dev.icode.mobile.domain.phone.ShizukuState
+import kotlin.math.abs
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The small screen (off by default): an app runs on a virtual display of its own, made by the Shizuku
+ * shell, and is shown in a floating window, so what the user is watching stays where it is. While it is
+ * open, the assistant reads and operates that display only.
+ */
+internal object PhoneSmallScreen {
+    const val WIDTH = 720
+    const val HEIGHT = 1280
+    private const val DPI = 320
+
+    class Open(
+        val displayId: Int,
+        val component: String,
+        private val view: TextureView,
+        private val shizuku: ShizukuShell,
+        private val own: String,
+    ) {
+        val packageName: String get() = component.substringBefore('/')
+
+        /** The shell's `input` aimed at this display; refused for the packages only the user may operate. */
+        suspend fun input(arguments: String): Boolean {
+            if (PhoneRefusals.isSensitivePackage(packageName, null, own)) return false
+            return shizuku.input("-d $displayId $arguments")
+        }
+
+        suspend fun picture(): Bitmap? = withContext(Dispatchers.Main) { view.getBitmap(WIDTH, HEIGHT) }
+    }
+
+    @Volatile var current: Open? = null
+        private set
+
+    private var closer: (() -> Unit)? = null
+
+    fun close() {
+        closer?.invoke()
+    }
+
+    /** Starts [component] on the small screen, making the window first if there is none. */
+    suspend fun open(service: AccessibilityService, shizuku: ShizukuShell, own: String, component: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw PhoneException("The small screen needs Android 13 or newer")
+        if (shizuku.state() != ShizukuState.Ready) throw PhoneException("The small screen needs Shizuku running and allowed for iCode")
+        val open = current?.let { Open(it.displayId, component, viewOf!!, shizuku, own) } ?: create(service, shizuku, own, component)
+        // NEW_TASK | MULTIPLE_TASK: a copy of the app that is already on the main screen stays there.
+        val started = shizuku.run("am start --display ${open.displayId} -f 0x18000000 -n '$component'")
+        if (started?.ok != true || started.text.contains("Error:") || started.error.contains("Exception")) {
+            val why = started?.error?.ifBlank { started.text }.orEmpty().take(300)
+            close()
+            throw PhoneException("This phone did not open the app on the small screen. $why")
+        }
+        current = open
+    }
+
+    private var viewOf: TextureView? = null
+
+    @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
+    private suspend fun create(service: AccessibilityService, shizuku: ShizukuShell, own: String, component: String): Open {
+        val surfaceReady = CompletableDeferred<Surface>()
+        val scope = MainScope()
+        val view = withContext(Dispatchers.Main) {
+            val manager = service.getSystemService(WindowManager::class.java)
+            val metrics = service.resources.displayMetrics
+            val width = (metrics.widthPixels * 0.55f).toInt()
+            val height = width * HEIGHT / WIDTH
+            val params = WindowManager.LayoutParams(
+                width,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = metrics.widthPixels - width
+                y = metrics.heightPixels / 8
+            }
+            val root = LinearLayout(service).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.BLACK)
+                setPadding(4, 4, 4, 4)
+            }
+            fun button(label: String) = TextView(service).apply {
+                text = label
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(32, 12, 32, 12)
+            }
+            val bar = LinearLayout(service)
+            val back = button("‹")
+            val handle = button("≡")
+            val closeButton = button("✕")
+            bar.addView(back)
+            bar.addView(handle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            bar.addView(closeButton)
+            val screen = TextureView(service)
+            root.addView(bar)
+            root.addView(screen, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height))
+
+            back.setOnClickListener { scope.launch { current?.input("keyevent 4") } }
+
+            var grabX = 0f
+            var grabY = 0f
+            handle.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { grabX = event.rawX - params.x; grabY = event.rawY - params.y }
+                    MotionEvent.ACTION_MOVE -> {
+                        params.x = (event.rawX - grabX).toInt()
+                        params.y = (event.rawY - grabY).toInt()
+                        if (root.isAttachedToWindow) manager.updateViewLayout(root, params)
+                    }
+                }
+                true
+            }
+
+            // The user's own finger: a tap, a swipe or a hold, sent on to the small display.
+            var downX = 0
+            var downY = 0
+            var downAt = 0L
+            val slop = ViewConfiguration.get(service).scaledTouchSlop
+            screen.setOnTouchListener { v, event ->
+                val x = (event.x * WIDTH / v.width).toInt().coerceIn(0, WIDTH - 1)
+                val y = (event.y * HEIGHT / v.height).toInt().coerceIn(0, HEIGHT - 1)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = x; downY = y; downAt = SystemClock.uptimeMillis() }
+                    MotionEvent.ACTION_UP -> {
+                        val took = SystemClock.uptimeMillis() - downAt
+                        val still = abs(x - downX) <= slop && abs(y - downY) <= slop
+                        val command = if (still && took < 400) "tap $x $y" else "swipe $downX $downY $x $y ${took.coerceIn(80, 2000)}"
+                        scope.launch { current?.input(command) }
+                    }
+                }
+                true
+            }
+
+            screen.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(texture: SurfaceTexture, w: Int, h: Int) {
+                    texture.setDefaultBufferSize(WIDTH, HEIGHT)
+                    surfaceReady.complete(Surface(texture))
+                }
+
+                override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, w: Int, h: Int) = texture.setDefaultBufferSize(WIDTH, HEIGHT)
+
+                override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                    close()
+                    return true
+                }
+
+                override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+            }
+
+            closer = {
+                closer = null
+                val id = current?.displayId
+                current = null
+                viewOf = null
+                scope.launch {
+                    id?.let { shizuku.releaseDisplay(it) }
+                    runCatching { manager.removeViewImmediate(root) }
+                }
+            }
+            closeButton.setOnClickListener { close() }
+            manager.addView(root, params)
+            screen
+        }
+        val surface = withTimeoutOrNull(3_000L) { surfaceReady.await() }
+        val id = surface?.let { shizuku.createDisplay(it, WIDTH, HEIGHT, DPI) }
+        if (id == null || id < 0) {
+            withContext(Dispatchers.Main) { close() }
+            throw PhoneException("This phone did not let Shizuku make a second screen")
+        }
+        viewOf = view
+        return Open(id, component, view, shizuku, own).also { current = it }
+    }
+}

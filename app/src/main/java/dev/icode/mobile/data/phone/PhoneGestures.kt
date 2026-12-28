@@ -22,7 +22,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class PhoneGestures(private val shizuku: ShizukuShell, private val ownPackage: String = "") {
     suspend fun tap(service: PhoneService, x: Int, y: Int, hold: Boolean = false, doubleTap: Boolean = false): Boolean =
-        passthrough(service, PhoneBounds(x - 1, y - 1, x + 1, y + 1)) {
+        PhoneSmallScreen.current?.let { small ->
+            when {
+                doubleTap -> small.input("tap $x $y") && small.input("tap $x $y")
+                hold -> small.input("swipe $x $y $x $y $HOLD_MILLIS")
+                else -> small.input("tap $x $y")
+            }
+        } ?: passthrough(service, PhoneBounds(x - 1, y - 1, x + 1, y + 1)) {
             when {
                 doubleTap -> {
                     val secondTap = GestureDescription.Builder()
@@ -49,7 +55,10 @@ internal class PhoneGestures(private val shizuku: ShizukuShell, private val ownP
         y2: Int,
         durationMillis: Long = SWIPE_MILLIS,
         holdStartMillis: Long = 0L,
-    ): Boolean = passthrough(service, PhoneBounds(minOf(x1, x2) - 1, minOf(y1, y2) - 1, maxOf(x1, x2) + 1, maxOf(y1, y2) + 1)) {
+    ): Boolean = PhoneSmallScreen.current?.let { small ->
+        val command = if (holdStartMillis > 0L) "draganddrop" else "swipe"
+        small.input("$command $x1 $y1 $x2 $y2 ${durationMillis.coerceIn(MIN_DRAG_MILLIS, MAX_DRAG_MILLIS)}")
+    } ?: passthrough(service, PhoneBounds(minOf(x1, x2) - 1, minOf(y1, y2) - 1, maxOf(x1, x2) + 1, maxOf(y1, y2) + 1)) {
         val safeDuration = durationMillis.coerceIn(MIN_DRAG_MILLIS, MAX_DRAG_MILLIS)
         val safeHold = holdStartMillis.coerceIn(0L, MAX_HOLD_START_MILLIS)
         val gesture = if (safeHold > 0L) {
@@ -74,7 +83,7 @@ internal class PhoneGestures(private val shizuku: ShizukuShell, private val ownP
         }
     }
 
-    suspend fun pinch(service: PhoneService, x: Int, y: Int, scale: Float): Boolean = passthrough(service, null) {
+    suspend fun pinch(service: PhoneService, x: Int, y: Int, scale: Float): Boolean = if (PhoneSmallScreen.current != null) false else passthrough(service, null) {
         val metrics = service.resources.displayMetrics
         val (first, second) = PhoneSwipes.pinch(x, y, scale, metrics.widthPixels, metrics.heightPixels)
         val gesture = GestureDescription.Builder()

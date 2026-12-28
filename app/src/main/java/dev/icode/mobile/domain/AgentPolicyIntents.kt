@@ -15,6 +15,9 @@ sealed interface AgentPolicyIntent : ICodeIntent {
     /** Turns the check of a phone task's result before finishing on or off (off by default). */
     data class SetVerifyResult(val enabled: Boolean) : AgentPolicyIntent
 
+    /** Turns the small floating screen on or off (off by default). */
+    data class SetSmallScreen(val enabled: Boolean) : AgentPolicyIntent
+
     /** Toggles an optional user hand-over boundary in Settings › Assistant › Rules (#71). */
     data class ToggleHandOverBoundary(val boundary: HandOverBoundary) : AgentPolicyIntent
 

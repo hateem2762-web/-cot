@@ -38,6 +38,7 @@ internal class AgentPolicyCoordinator(
             is AgentPolicyIntent.SetCheckInSteps -> setCheckInSteps(intent.steps)
             is AgentPolicyIntent.SetSmartBatching -> setSmartBatching(intent.enabled)
             is AgentPolicyIntent.SetVerifyResult -> setVerifyResult(intent.enabled)
+            is AgentPolicyIntent.SetSmallScreen -> setSmallScreen(intent.enabled)
             is AgentPolicyIntent.ToggleHandOverBoundary -> toggleHandOver(intent.boundary)
             is AgentPolicyIntent.SetCustomInstructions -> setCustomInstructions(intent.instructions)
             is AgentPolicyIntent.SetPhoneCapabilityTier -> setPhoneTier(intent.category, intent.tier)
@@ -60,6 +61,11 @@ internal class AgentPolicyCoordinator(
     fun setVerifyResult(enabled: Boolean): AgentPolicy = synchronized(lock) {
         preferences.edit { putBoolean(KEY_VERIFY_RESULT, enabled) }
         publish(current.copy(verifyResult = enabled))
+    }
+
+    fun setSmallScreen(enabled: Boolean): AgentPolicy = synchronized(lock) {
+        preferences.edit { putBoolean(KEY_SMALL_SCREEN, enabled) }
+        publish(current.copy(smallScreen = enabled))
     }
 
     fun toggleHandOver(boundary: HandOverBoundary): AgentPolicy = synchronized(lock) {
@@ -101,6 +107,7 @@ internal class AgentPolicyCoordinator(
         ),
         smartBatching = preferences.getBoolean(KEY_SMART_BATCHING, true),
         verifyResult = preferences.getBoolean(KEY_VERIFY_RESULT, false),
+        smallScreen = preferences.getBoolean(KEY_SMALL_SCREEN, false),
         extraHandOvers = AgentPolicy.parseHandOvers(preferences.getString(KEY_EXTRA_HAND_OVERS, "") ?: ""),
         customInstructions = AgentPolicy.cleanInstructions(preferences.getString(KEY_CUSTOM_INSTRUCTIONS, "") ?: ""),
         phoneTiers = PhonePolicyCategory.parseTiers(preferences.getString(KEY_PHONE_TIERS, "") ?: ""),
@@ -117,6 +124,7 @@ internal class AgentPolicyCoordinator(
         const val KEY_CHECK_IN_STEPS = "check_in_steps"
         const val KEY_SMART_BATCHING = "smart_batching"
         const val KEY_VERIFY_RESULT = "verify_result"
+        const val KEY_SMALL_SCREEN = "small_screen"
         const val KEY_EXTRA_HAND_OVERS = "extra_hand_overs"
         const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
         const val KEY_PHONE_TIERS = "phone_tiers"

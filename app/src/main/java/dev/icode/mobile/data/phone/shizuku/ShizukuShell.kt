@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.view.Surface
 import dev.icode.mobile.BuildConfig
 import dev.icode.mobile.data.phone.PhoneCapture
 import dev.icode.mobile.domain.phone.PhoneShot
@@ -105,6 +106,19 @@ internal class ShizukuShell(private val context: Context) {
                 }
             }
         }
+    }
+
+    /** A new display drawn into [surface]; its id, or null when the shell service cannot make one. */
+    suspend fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int): Int? {
+        if (state() != ShizukuState.Ready) return null
+        return callUserService(
+            ShellUserService.CREATE_DISPLAY,
+            { surface.writeToParcel(this, 0); writeInt(width); writeInt(height); writeInt(dpi) },
+        ) { it.readInt() }?.takeIf { it >= 0 }
+    }
+
+    suspend fun releaseDisplay(id: Int) {
+        callUserService(ShellUserService.RELEASE_DISPLAY, { writeInt(id) }) { }
     }
 
     /** Turns iCode's accessibility service on, restricted settings allowed first: one tap instead of Android's walk. */

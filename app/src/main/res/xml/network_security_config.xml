@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android HTTP clients allow plain http:// only to this phone itself, for an Ollama or
+     another local service (docs/assistant-and-mcp.md). Guest Git and installed tools run as
+     separate processes and follow their own transport settings. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,87 @@
+package dev.icode.mobile.domain.voice
+
+// Voice in and out (docs/voice-and-phone-control.md), with Android's own speech recognition and text-to-speech:
+// what the user chose, and what the screens show of it.
+
+/** When the assistant's answers are read aloud. */
+enum class SpokenReplies(val label: String, val description: String) {
+    Off("Off", "Answers are only written"),
+    InBubble("In the bubble", "Answers to what is asked from the bubble"),
+    ;
+
+    /**
+     * Whether a turn's answer is spoken; [aloud] when its message was sent from the bubble. The chat
+     * is read, not heard (owner's request, 2026-11-04): an answer there plays from its own ▶.
+     */
+    fun speaks(aloud: Boolean): Boolean = this == InBubble && aloud
+
+    companion object {
+        val DEFAULT = InBubble
+
+        fun of(name: String?): SpokenReplies = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/** Where the microphone was tapped: the words heard go back there. Test: speech provider check; Live: continuous voice session. */
+enum class VoiceFrom { Bubble, Chat, Test, Live }
+
+/**
+ * Words heard, as far as they have come; [final] once the user stopped talking, and then they are
+ * sent. [problem] ends a hearing that heard nothing, said where the microphone was tapped. [id] tells
+ * one hearing from the next.
+ */
+data class Heard(val id: Long, val from: VoiceFrom, val text: String, val final: Boolean, val problem: String? = null) {
+    /** What is sent: the words, once the user stopped talking. */
+    val sent: String? get() = text.takeIf { final && problem == null && it.isNotBlank() }
+}
+
+/** Voice as the screens show it. */
+data class VoiceState(
+    /** When answers are read aloud: the user's one voice setting. */
+    val spoken: SpokenReplies = SpokenReplies.DEFAULT,
+    /** The microphone may be used: Android granted it. */
+    val microphone: Boolean = false,
+    /**
+     * The microphone works while iCode is away: phone control's foreground service holds it, started
+     * while iCode was on screen (docs/voice-and-phone-control.md).
+     */
+    val away: Boolean = false,
+    val heard: Heard? = null,
+    val speaking: Boolean = false,
+    /** True from when a speech-output session starts until it ends or is hushed (covers startup and gaps between sentences, #68). */
+    val ttsActive: Boolean = false,
+    /** The answer read on request ([dev.icode.mobile.domain.VoiceIntent.Read]), by its key, while it is read. */
+    val reading: String? = null,
+    /** The speech providers (docs/voice-and-phone-control.md), Android's first. */
+    val providers: List<SpeechProvider> = listOf(SpeechProvider.Android),
+    /** The one that listens, by its ID. */
+    val inUse: String = SpeechProvider.ANDROID,
+    /** The one that reads the answers aloud, by its ID (docs/voice-and-phone-control.md). */
+    val speaker: String = SpeechProvider.ANDROID,
+    /** The provider its page shows; a new one has the ID "". */
+    val editing: SpeechProvider? = null,
+    /** Each provider's last failure, in its words, while iCode runs. */
+    val failures: Map<String, String> = emptyMap(),
+    /** What each provider's API listed for its page, by its ID, while iCode runs; absent while it is asked. */
+    val choices: Map<String, VoiceChoices> = emptyMap(),
+    /** Active real-time voice conversation session state (#67). */
+    val live: LiveVoiceState = LiveVoiceState(),
+) {
+    /** The provider that serves [way], by its ID. */
+    fun chosenId(way: SpeechWay): String = when (way) {
+        SpeechWay.Listening -> inUse
+        SpeechWay.Speaking -> speaker
+    }
+
+    /** The provider that serves [way]. */
+    fun chosen(way: SpeechWay): SpeechProvider = providers.firstOrNull { it.id == chosenId(way) } ?: SpeechProvider.Android
+
+    /** True whenever speech output is active, starting up, or pausing between sentences (#68). */
+    val playbackActive: Boolean get() = speaking || ttsActive || reading != null || live.phase == LiveVoicePhase.Speaking
+
+    /** The microphone listens for [from]. */
+    fun listening(from: VoiceFrom): Boolean = heard?.let { it.from == from && !it.final } == true
+
+    /** Why the last hearing for [from] heard nothing. */
+    fun problem(from: VoiceFrom): String? = heard?.takeIf { it.from == from }?.problem
+}

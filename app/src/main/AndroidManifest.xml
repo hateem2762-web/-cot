@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- All Files Access: Import reads a folder on phone storage, and only reads it. Asked where
+         Import needs it, never at onboarding (docs/workspaces-and-files.md). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Downloading the runtime root filesystem. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Long-running builds, servers and shells continue while the UI is hidden. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Voice (docs/voice-and-phone-control.md): the microphone, only while listening; from the bubble
+         through phone control's service, which holds it while iCode is away. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- The notification's wakelock toggle: keeps the CPU running for long
+         terminal work with the screen off, only while the user asks. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Onboarding and Terminal Settings show Android's own prompt to exempt
+         iCode from battery optimization (owner's decision). Google Play
+         allows this only for listed use cases; see
+         docs/runtime-and-terminal.md. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Build & Run installs the app it built, through Android's package installer: Android asks
+         the user to allow it once, and confirms each install (docs/runtime-and-terminal.md).
+         Distribution through Google Play requires declaring this use. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional special-access permission requested only in Android Settings for brightness/rotation (#81). -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Scoped media permissions requested on demand for phone_media queries (no unrestricted storage added). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- Phone control (docs/voice-and-phone-control.md): the apps the launcher lists, opened by name;
+         Shizuku, found to say its state. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <package android:name="moe.shizuku.privileged.api" />
+        <!-- Voice: Android's speech recognition and text-to-speech engines, found from Android 11. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- Every workspace lives in iCode's own storage (docs/workspaces-and-files.md):
+         uninstalling asks whether to keep that data. App info keeps Android's own Clear
+         storage (owner, 2026-09-30). -->
+    <application
+        android:name=".ICodeApplication"
+        android:allowBackup="false"
+        android:hasFragileUserData="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Icode.Splash">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- A remote MCP server's sign-in comes back here, on iCode's own scheme (docs/assistant-and-mcp.md). -->
+        <activity
+            android:name=".SignInReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" />
+            </intent-filter>
+        </activity>
+
+        <!-- The floating panel's photos, files and camera: the phone's pickers answer only an activity,
+             so this one, with no view of its own, runs them in a task of its own
+             (docs/voice-and-phone-control.md). -->
+        <activity
+            android:name=".ui.phone.PhonePickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- On-demand Android permissions from the floating panel or background agent turns (#73):
+             runs SystemPrompts in its own translucent task so iCode's main window stays behind. -->
+        <activity
+            android:name=".ui.phone.PhonePermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- On-demand SAF document picker & scoped media permission host for phone_media. -->
+        <activity
+            android:name=".ui.phone.PhoneDocumentPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The workspaces in Android's Files app, and to any app the user picks them for;
+             only the system's documents UI binds it (docs/workspaces-and-files.md). -->
+        <provider
+            android:name="dev.icode.mobile.data.storage.WorkspacesProvider"
+            android:authorities="${applicationId}.workspaces"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <!-- A file handed to another app, one URI and one grant at a time: a workspace's or phone
+             storage's file to Open with or Share (docs/workspaces-and-files.md), and the assistant's photo
+             the camera app writes (docs/assistant-and-mcp.md). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_file_paths" />
+        </provider>
+
+        <!-- The assistant on the whole phone (docs/voice-and-phone-control.md): it reads and operates the
+             screen for the user's own requests, and hosts the bubble and the glow. Not an
+             accessibility tool, and never claims to be one. -->
+        <service
+            android:name="dev.icode.mobile.data.phone.PhoneService"
+            android:exported="false"
+            android:label="@string/phone_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_service" />
+        </service>
+
+        <!-- Optional user-authorized notification listener backing phone_notifications (active notifications only). -->
+        <service
+            android:name="dev.icode.mobile.data.phone.PhoneNotificationListener"
+            android:exported="true"
+            android:label="@string/phone_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Shizuku hands iCode its binder through this provider; only system-level callers reach it
+             (Shizuku-API's README, §5.11). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Phone control's service (docs/voice-and-phone-control.md): keeps the agent alive while
+             phone control is on, and the microphone for the bubble while iCode is away. -->
+        <service
+            android:name="dev.icode.mobile.data.phone.PhoneForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|microphone">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the on-screen assistant the user turned on in Accessibility settings running, and able to hear the user, while they use other apps." />
+        </service>
+
+        <service
+            android:name="dev.icode.mobile.data.runtime.RuntimeForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Continues user-started developer processes such as builds, development servers, interactive shells and a coding assistant's work while the app is in the background." />
+        </service>
+
+        <!-- A notice swiped from the notification shade: only iCode's own notifications send it. -->
+        <receiver
+            android:name="dev.icode.mobile.data.notices.NoticeSwipedReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

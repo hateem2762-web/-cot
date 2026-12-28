@@ -16,6 +16,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import dev.icode.mobile.data.phone.shizuku.ShizukuShell
 import dev.icode.mobile.domain.phone.PhoneException
 import dev.icode.mobile.domain.phone.PhoneRefusals
@@ -75,12 +76,21 @@ internal object PhoneSmallScreen {
         if (started?.ok != true || started.text.contains("Error:") || started.error.contains("Exception")) {
             val why = started?.error?.ifBlank { started.text }.orEmpty().take(300)
             close()
-            throw PhoneException("This phone did not open the app on the small screen. $why")
+            fail(service, "This phone did not open the app on the small screen: $why. $COLOR_OS_HINT")
         }
         current = open
     }
 
     private var viewOf: TextureView? = null
+
+    private const val COLOR_OS_HINT =
+        "On Oppo, OnePlus or Realme, turn on \"Disable permission monitoring\" in Developer options, then restart Shizuku."
+
+    /** Shows [message] to the user as it is, too: the assistant retells errors in its own words. */
+    private suspend fun fail(context: android.content.Context, message: String): Nothing {
+        withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+        throw PhoneException(message)
+    }
 
     @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
     private suspend fun create(service: AccessibilityService, shizuku: ShizukuShell, own: String, component: String): Open {
@@ -192,10 +202,16 @@ internal object PhoneSmallScreen {
             screen
         }
         val surface = withTimeoutOrNull(3_000L) { surfaceReady.await() }
-        val id = surface?.let { shizuku.createDisplay(it, WIDTH, HEIGHT, DPI) }
-        if (id == null || id < 0) {
+        val made = surface?.let { shizuku.createDisplay(it, WIDTH, HEIGHT, DPI) }
+        val id = made?.first ?: -1
+        if (id < 0) {
+            val why = when {
+                surface == null -> "the floating window got no drawing surface"
+                made == null -> "Shizuku's shell service did not start"
+                else -> made.second
+            }
             withContext(Dispatchers.Main) { close() }
-            throw PhoneException("This phone did not let Shizuku make a second screen")
+            fail(service, "This phone did not let Shizuku make a second screen: $why. $COLOR_OS_HINT")
         }
         viewOf = view
         return Open(id, component, view, shizuku, own).also { current = it }

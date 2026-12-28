@@ -57,9 +57,21 @@ class ShellUserService() : Binder() {
         CREATE_DISPLAY -> {
             data.enforceInterface(DESCRIPTOR)
             val surface = Surface.CREATOR.createFromParcel(data)
-            val id = runCatching { createDisplay(surface, data.readInt(), data.readInt(), data.readInt()) }.getOrDefault(-1)
+            val width = data.readInt()
+            val height = data.readInt()
+            val dpi = data.readInt()
+            // Some makers refuse a few of the flags: the full set first, then the basic ones.
+            var id = -1
+            var why = ""
+            for (flags in intArrayOf(DISPLAY_FLAGS, BASIC_FLAGS)) {
+                runCatching { createDisplay(surface, width, height, dpi, flags) }
+                    .onSuccess { id = it }
+                    .onFailure { why = (it.cause ?: it).toString().take(300) }
+                if (id >= 0) break
+            }
             reply?.writeNoException()
             reply?.writeInt(id)
+            reply?.writeString(why)
             true
         }
         RELEASE_DISPLAY -> {
@@ -73,7 +85,7 @@ class ShellUserService() : Binder() {
     }
 
     /** A display of its own, drawn into [surface]. Made as the shell, which alone may start other apps on it. */
-    private fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int): Int {
+    private fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int, flags: Int): Int {
         val base = context ?: return -1
         val shell = object : ContextWrapper(base) {
             override fun getPackageName() = SHELL_PACKAGE
@@ -86,7 +98,7 @@ class ShellUserService() : Binder() {
         }
         val constructor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
         constructor.isAccessible = true
-        val display = constructor.newInstance(shell).createVirtualDisplay("iCode small screen", width, height, dpi, surface, DISPLAY_FLAGS)
+        val display = constructor.newInstance(shell).createVirtualDisplay("iCode small screen", width, height, dpi, surface, flags)
             ?: return -1
         val id = display.display.displayId
         displays[id] = display
@@ -133,6 +145,9 @@ class ShellUserService() : Binder() {
          * unlocked, no touch feedback.
          */
         private const val DISPLAY_FLAGS = 1 or 8 or 64 or 128 or 256 or 1024 or 2048 or 4096 or 8192
+
+        /** Public, own content only, touch, rotates, content destroyed on removal, trusted. */
+        private const val BASIC_FLAGS = 1 or 8 or 64 or 128 or 256 or 1024
 
         /** Shizuku's own code for destroy, outside AIDL's numbering (its UserService documentation). */
         const val DESTROY = 16777115

@@ -109,12 +109,12 @@ internal class ShizukuShell(private val context: Context) {
     }
 
     /** A new display drawn into [surface]; its id, or null when the shell service cannot make one. */
-    suspend fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int): Int? {
+    suspend fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int): Pair<Int, String>? {
         if (state() != ShizukuState.Ready) return null
         return callUserService(
             ShellUserService.CREATE_DISPLAY,
             { surface.writeToParcel(this, 0); writeInt(width); writeInt(height); writeInt(dpi) },
-        ) { it.readInt() }?.takeIf { it >= 0 }
+        ) { it.readInt() to it.readString().orEmpty() }
     }
 
     suspend fun releaseDisplay(id: Int) {

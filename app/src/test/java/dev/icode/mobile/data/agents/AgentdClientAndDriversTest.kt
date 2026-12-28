@@ -62,7 +62,8 @@ class AgentdClientAndDriversTest {
     }
 
     @Test fun `AgentdClient talks to real agentd binary and enforces bearer auth`() = runBlocking {
-        withTimeout(15_000) {
+        // Includes `go build`, which on a cold CI cache alone can pass 15 s.
+        withTimeout(180_000) {
         val go = resolveGo()
         assumeTrue("Go toolchain not available on host", go != null)
         val agentdDir = listOf(File("agentd"), File("../agentd")).firstOrNull { File(it, "go.mod").isFile }
@@ -92,8 +93,7 @@ class AgentdClientAndDriversTest {
 
             AgentdClient().use { client ->
                 val mgmt = AgentdManagement(client)
-                // The first request to a just-started agentd has failed on CI runners: a few tries, briefly apart.
-                assertTrue((1..5).any { client.health(endpoint).also { ok -> if (!ok) Thread.sleep(200) } })
+                assertTrue(client.health(endpoint))
                 val statuses = mgmt.fetchAllStatuses(endpoint)
                 assertEquals(CodingAgentKind.entries.toSet(), statuses.keys)
                 assertTrue(mgmt.fetchAttention(endpoint).isEmpty())

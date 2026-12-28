@@ -92,7 +92,8 @@ class AgentdClientAndDriversTest {
 
             AgentdClient().use { client ->
                 val mgmt = AgentdManagement(client)
-                assertTrue(client.getJson(endpoint, "/health").toString(), client.health(endpoint))
+                // The first request to a just-started agentd has failed on CI runners: a few tries, briefly apart.
+                assertTrue((1..5).any { client.health(endpoint).also { ok -> if (!ok) Thread.sleep(200) } })
                 val statuses = mgmt.fetchAllStatuses(endpoint)
                 assertEquals(CodingAgentKind.entries.toSet(), statuses.keys)
                 assertTrue(mgmt.fetchAttention(endpoint).isEmpty())

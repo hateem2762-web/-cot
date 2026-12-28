@@ -258,6 +258,18 @@ class PhoneReadingTest {
         assertFalse("Covered" in labels)
     }
 
+    @Test fun `an unfocused floating window over a focused full-screen app is read and can be tapped`() {
+        fun window(app: String, label: String, area: PhoneBounds, inside: PhoneBounds, active: Boolean) = PhoneWindow(
+            PhoneWindow.Kind.App, app, app, active = active, bounds = area,
+            root = node("android.widget.FrameLayout", bounds = area, children = listOf(node("android.widget.Button", label, clickable = true, bounds = inside))),
+        )
+        val floating = window("com.example.float", "Floating", PhoneBounds(100, 300, 700, 1300), PhoneBounds(200, 400, 500, 500), active = false)
+        val video = window("com.example.video", "Below", PhoneBounds(0, 0, 1080, 2400), PhoneBounds(200, 1900, 600, 2000), active = true)
+        val screen = PhoneReading.screen(id = 33, windows = listOf(floating, video))
+        assertEquals(listOf("Below", "Floating"), screen.elements.map { it.label })
+        assertEquals("com.example.video", screen.app)
+    }
+
     @Test fun `invisible zero-bounds scrollable portal wrapper still exposes visible children`() {
         val portal = node("android.view.View", bounds = PhoneBounds(0, 0, 0, 0), children = listOf(
             node("android.widget.Button", "Portal Action", clickable = true, bounds = PhoneBounds(40, 200, 400, 320)),

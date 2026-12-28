@@ -89,6 +89,7 @@ internal object PhoneTree {
                     active = true,
                     root = parsedRoot,
                     bounds = bounds,
+                    onTop = true,
                 )
             }
         }

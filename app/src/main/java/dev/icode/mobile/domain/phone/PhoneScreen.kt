@@ -78,6 +78,8 @@ data class PhoneWindow(
     val active: Boolean,
     val root: PhoneNode?,
     val bounds: PhoneBounds? = null,
+    /** Drawn above every other window, wherever it is listed: a popup Android left out of its window list. */
+    val onTop: Boolean = false,
 ) {
     enum class Kind { App, System, Keyboard, Overlay }
 }

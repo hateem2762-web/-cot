@@ -29,23 +29,30 @@ object PhoneReading {
         var hasWeb = PhoneWeb.isBrowserPackage(front?.app.orEmpty())
         var loading = false
         val occluders = mutableListOf<PhoneBounds>()
-        // Active popup/dialog windows are read first (keeping original indices for element paths)
-        // so popup options are never buried or truncated past MAX_ELEMENTS behind a long background page.
-        windows.withIndex().sortedByDescending { it.value.active }.forEach { (index, window) ->
+        // What a window hides is decided by its layer, not by which window has focus: an unfocused floating
+        // window over a focused full-screen app must still be read, and hides what is under it.
+        val perWindow = HashMap<Int, List<PhoneElement>>()
+        windows.withIndex().sortedByDescending { it.value.onTop }.forEach { (index, window) ->
             val readableOverlay = window.kind == PhoneWindow.Kind.Overlay &&
                 window.app.isNotEmpty() &&
                 window.app != ownPackage &&
                 (window.active || front == null || window.app == front.app || window.app == "android")
             if (window.kind == PhoneWindow.Kind.App || window.kind == PhoneWindow.Kind.System || readableOverlay) {
-                val before = elements.size
+                val found = mutableListOf<PhoneElement>()
                 window.root?.let { root ->
                     val flags = Flags(windowTitle = window.title, terminalCue = PhoneTerminal.windowHasTerminalCue(root, window.title), occluders = occluders)
-                    read(root, window.app, listOf(index), 0, display, inWeb = false, flags, elements)
+                    read(root, window.app, listOf(index), 0, display, inWeb = false, flags, found)
                     if (flags.web) hasWeb = true
                     if (flags.loading) loading = true
                 }
-                if (elements.size > before) window.bounds?.takeUnless { it.empty }?.let { occluders += it }
+                perWindow[index] = found
+                if (found.isNotEmpty()) window.bounds?.takeUnless { it.empty }?.let { occluders += it }
             }
+        }
+        // Active popup/dialog windows are listed first (keeping original indices for element paths)
+        // so popup options are never buried or truncated past MAX_ELEMENTS behind a long background page.
+        windows.withIndex().sortedByDescending { it.value.active }.forEach { (index, _) ->
+            perWindow[index]?.let { elements += it }
         }
         val listed = elements.take(MAX_ELEMENTS).mapIndexed { index, element -> element.copy(number = index + 1) }
         return PhoneScreen(

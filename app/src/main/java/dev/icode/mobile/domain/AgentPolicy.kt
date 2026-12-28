@@ -56,6 +56,8 @@ data class AgentPolicy(
     val checkInSteps: Int = DEFAULT_CHECK_IN_STEPS,
     /** Auto-batches visible phone forms & predictable taps; off runs step-by-step (#70). */
     val smartBatching: Boolean = true,
+    /** Opt-in: before finishing a phone task, wait and check that the goal was really reached. */
+    val verifyResult: Boolean = false,
     /** Extra user-selected boundaries where the assistant must pause and hand over first (#71). */
     val extraHandOvers: Set<HandOverBoundary> = emptySet(),
     /** Free-form user operating instructions shared between Rules settings and every turn (#71). */

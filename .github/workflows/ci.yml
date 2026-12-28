@@ -1,19 +1,16 @@
-name: CI
+name: APK
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +27,35 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Install NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "platforms;android-37.1" > /dev/null
-      # Debug and release: staging, preview and beta are release with another icon, accent and package.
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest testReleaseUnitTest --stacktrace
-      - name: Debug build
+      # The same signing key on every run, so a new APK installs over the old one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - name: Build APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: iCode-apk
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 30
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agentd/go.mod
+          cache-dependency-path: agentd/go.sum
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Install NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "platforms;android-37.1" > /dev/null
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace

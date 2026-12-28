@@ -47,6 +47,15 @@ class AgentPolicyTest {
     }
 
     @Test
+    fun `check result is off by default and persists when turned on`() {
+        val prefs = InMemoryPreferences()
+        val first = AgentPolicyCoordinator(prefs, ICodeStateHolder()).also { it.start() }
+        assertFalse(first.current.verifyResult)
+        first.handle(AgentPolicyIntent.SetVerifyResult(true))
+        assertTrue(AgentPolicyCoordinator(prefs, ICodeStateHolder()).current.verifyResult)
+    }
+
+    @Test
     fun `check-in steps persist across restarts and clamp within bounds`() {
         val prefs = InMemoryPreferences()
         val stateHolder = ICodeStateHolder()

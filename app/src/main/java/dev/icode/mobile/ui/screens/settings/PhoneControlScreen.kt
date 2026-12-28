@@ -62,6 +62,14 @@ fun PhoneControlScreen(actions: NavigationActions) {
                     ) {
                         IcodeToggle(smartBatching) { gateway.dispatch(AgentPolicyIntent.SetSmartBatching(it)) }
                     }
+                    SettingRow(
+                        "Check Result",
+                        Modifier.fillMaxWidth(),
+                        subtitle = "Waits and checks the task really worked before finishing (slower)",
+                        leadingIcon = Icons.Outlined.Bolt,
+                    ) {
+                        IcodeToggle(snapshot.agentPolicy.verifyResult) { gateway.dispatch(AgentPolicyIntent.SetVerifyResult(it)) }
+                    }
                     // A second icon from an earlier build: Android's button, whose tap turns phone control off.
                     if (access.systemButton) {
                         SettingRow(

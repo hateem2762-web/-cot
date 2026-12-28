@@ -19,6 +19,9 @@ internal class PhoneTools(
     private val batchCapacity: PhoneBatchCapacity = PhoneBatchCapacity.Auto,
     private val policy: () -> AgentPolicy = { AgentPolicy() },
 ) {
+    /** Check Result (off by default): no inline finish, and the first phone_done hands back the screen to check. */
+    private val verify = policy().verifyResult
+    @Volatile private var resultChecked = false
     private val internal = PhoneInternalTools(phone, step, policy)
     init { phone.resetTurnApp() }
     fun all(includeVision: Boolean = true): List<AssistantTool> = buildList {
@@ -102,9 +105,10 @@ internal class PhoneTools(
     private inner class Act(
         override val name: String,
         override val description: String,
-        override val parameters: List<AssistantParameter>,
+        offered: List<AssistantParameter>,
         private val act: suspend (JSONObject) -> String,
     ) : AssistantTool, AssistantPlaceActor {
+        override val parameters = if (verify) offered.filterNot { it.name == PhoneBatchTools.finishParam.name } else offered
         override val kind = AssistantToolKind.Change
 
         override fun summary(arguments: JSONObject): String = PhoneSummaries.of(name, arguments, phone.latest)
@@ -121,7 +125,8 @@ internal class PhoneTools(
                 phone.clear()
                 val before = phone.latest
                 val done = act(arguments)
-                PhoneBatchTools.applyFinish(phone, arguments)
+                resultChecked = false
+                if (!verify) PhoneBatchTools.applyFinish(phone, arguments)
                 val last = step.current?.let { step.lastOf(it.id, ACTS) } != false
                 if (!last) return@narrateAndAudit done
                 var after = phone.screen(settle = false)
@@ -170,6 +175,12 @@ internal class PhoneTools(
         override suspend fun run(arguments: JSONObject): String = guarded {
             val word = arguments.text("show").trim()
             val what = PhoneFinish.entries.firstOrNull { it.name.equals(word, ignoreCase = true) } ?: throw AssistantToolException("show is app or answer")
+            if (verify && what == PhoneFinish.App && !resultChecked) {
+                resultChecked = true
+                phone.waitFor(VERIFY_WAIT_SECONDS)
+                return@guarded "Not finished yet. Check the screen below: is the user's goal really reached? If an ad, dialog or loading screen is in the way, deal with it. " +
+                    "When the goal is reached, call phone_done again.\n\n" + screen(picture = step.seesPictures)
+            }
             phone.finish(what)
             if (what == PhoneFinish.App) "When you finish, the user sees the app, with your reply as a short note." else "When you finish, the user sees your reply in iCode's panel."
         }
@@ -288,6 +299,7 @@ internal class PhoneTools(
         val ACTS = setOf("phone_open_app", "phone_open", "phone_tap", "phone_type", "phone_fill", "phone_actions", "phone_scroll", "phone_drag", "phone_pinch", "phone_key")
         private val CHANGE_EXPECTING = setOf("phone_tap", "phone_scroll", "phone_drag", "phone_pinch", "phone_type", "phone_fill", "phone_actions", "phone_key")
         private const val SUMMARY = 60
+        private const val VERIFY_WAIT_SECONDS = 6
         private const val OFF = "Phone control is off: the user turns it on in iCode's Settings › Assistant › Phone control"
 
         private fun text(name: String, description: String, required: Boolean = true) = AssistantParameter(name, description, AssistantParameterType.Text, required)

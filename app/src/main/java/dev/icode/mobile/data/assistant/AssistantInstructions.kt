@@ -233,7 +233,12 @@ internal object AssistantInstructions {
         }
         appendLine("- If an action reports no change or fails, adapt strategy immediately (e.g. try phone_scroll on a wheel/picker instead of repeating phone_tap) — never repeat the same failing call.")
         appendLine("- Follow the shared hand-over boundaries above with phone_hand_over (say what to do and wait). Do not hand over routine scrolling or picker tasks you can do yourself.")
-        appendLine("- To finish without an extra turn, pass finish=\"app\" or finish=\"answer\" on your final phone action (or call phone_done once before your last reply): \"app\" leaves the app on screen with a short note; \"answer\" opens iCode's panel with your reply.")
+        if (policy.verifyResult) {
+            appendLine("- Check Result is ON: a tap is not the result. Before finishing, make sure the user's goal is really reached on screen, then call phone_done. It waits and shows you the screen once more: check it, fix what is wrong, and call phone_done again.")
+            appendLine("- For a video or music request, the goal is that the requested content itself is playing. If an ad is playing, tap its Skip button; if there is no button yet, use phone_wait and look again.")
+        } else {
+            appendLine("- To finish without an extra turn, pass finish=\"app\" or finish=\"answer\" on your final phone action (or call phone_done once before your last reply): \"app\" leaves the app on screen with a short note; \"answer\" opens iCode's panel with your reply.")
+        }
     }.trimEnd()
 
     /** Compact guidance when Phone Control accessibility service is off and only Ready Internal tools are offered. */

@@ -374,6 +374,17 @@ class PhoneToolsTest {
         assertTrue(step.take() != null)
     }
 
+    @Test fun `check result drops inline finish and asks for one look before finishing`() = runBlocking {
+        val checked = PhoneTools(phone, step) { dev.icode.mobile.domain.AgentPolicy(verifyResult = true) }.all().associateBy { it.name }
+        assertFalse(checked.getValue("phone_tap").parameters.any { it.name == "finish" })
+        val first = checked.getValue("phone_done").run(args("show" to "app"))
+        assertTrue(first.startsWith("Not finished yet"))
+        assertNull(phone.finished)
+        assertTrue(phone.done.contains("wait 6"))
+        checked.getValue("phone_done").run(args("show" to "app"))
+        assertEquals(PhoneFinish.App, phone.finished)
+    }
+
     @Test fun `new PhoneTools session resets prior turn target app`() {
         assertEquals(1, phone.resetCount)
         PhoneTools(phone, step)

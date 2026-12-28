@@ -37,6 +37,7 @@ internal class AgentPolicyCoordinator(
         when (intent) {
             is AgentPolicyIntent.SetCheckInSteps -> setCheckInSteps(intent.steps)
             is AgentPolicyIntent.SetSmartBatching -> setSmartBatching(intent.enabled)
+            is AgentPolicyIntent.SetVerifyResult -> setVerifyResult(intent.enabled)
             is AgentPolicyIntent.ToggleHandOverBoundary -> toggleHandOver(intent.boundary)
             is AgentPolicyIntent.SetCustomInstructions -> setCustomInstructions(intent.instructions)
             is AgentPolicyIntent.SetPhoneCapabilityTier -> setPhoneTier(intent.category, intent.tier)
@@ -54,6 +55,11 @@ internal class AgentPolicyCoordinator(
     fun setSmartBatching(enabled: Boolean): AgentPolicy = synchronized(lock) {
         preferences.edit { putBoolean(KEY_SMART_BATCHING, enabled) }
         publish(current.copy(smartBatching = enabled))
+    }
+
+    fun setVerifyResult(enabled: Boolean): AgentPolicy = synchronized(lock) {
+        preferences.edit { putBoolean(KEY_VERIFY_RESULT, enabled) }
+        publish(current.copy(verifyResult = enabled))
     }
 
     fun toggleHandOver(boundary: HandOverBoundary): AgentPolicy = synchronized(lock) {
@@ -94,6 +100,7 @@ internal class AgentPolicyCoordinator(
             preferences.getInt(KEY_CHECK_IN_STEPS, AgentPolicy.DEFAULT_CHECK_IN_STEPS),
         ),
         smartBatching = preferences.getBoolean(KEY_SMART_BATCHING, true),
+        verifyResult = preferences.getBoolean(KEY_VERIFY_RESULT, false),
         extraHandOvers = AgentPolicy.parseHandOvers(preferences.getString(KEY_EXTRA_HAND_OVERS, "") ?: ""),
         customInstructions = AgentPolicy.cleanInstructions(preferences.getString(KEY_CUSTOM_INSTRUCTIONS, "") ?: ""),
         phoneTiers = PhonePolicyCategory.parseTiers(preferences.getString(KEY_PHONE_TIERS, "") ?: ""),
@@ -109,6 +116,7 @@ internal class AgentPolicyCoordinator(
         const val PREFERENCES_NAME = "agent_policy"
         const val KEY_CHECK_IN_STEPS = "check_in_steps"
         const val KEY_SMART_BATCHING = "smart_batching"
+        const val KEY_VERIFY_RESULT = "verify_result"
         const val KEY_EXTRA_HAND_OVERS = "extra_hand_overs"
         const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
         const val KEY_PHONE_TIERS = "phone_tiers"

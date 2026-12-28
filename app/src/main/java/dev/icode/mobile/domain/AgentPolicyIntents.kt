@@ -12,6 +12,9 @@ sealed interface AgentPolicyIntent : ICodeIntent {
     /** Enables or disables Smart Batching for phone control actions & forms (#70). */
     data class SetSmartBatching(val enabled: Boolean) : AgentPolicyIntent
 
+    /** Turns the check of a phone task's result before finishing on or off (off by default). */
+    data class SetVerifyResult(val enabled: Boolean) : AgentPolicyIntent
+
     /** Toggles an optional user hand-over boundary in Settings › Assistant › Rules (#71). */
     data class ToggleHandOverBoundary(val boundary: HandOverBoundary) : AgentPolicyIntent
 

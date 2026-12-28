@@ -92,7 +92,7 @@ class AgentdClientAndDriversTest {
 
             AgentdClient().use { client ->
                 val mgmt = AgentdManagement(client)
-                assertTrue(client.health(endpoint))
+                assertTrue(client.getJson(endpoint, "/health").toString(), client.health(endpoint))
                 val statuses = mgmt.fetchAllStatuses(endpoint)
                 assertEquals(CodingAgentKind.entries.toSet(), statuses.keys)
                 assertTrue(mgmt.fetchAttention(endpoint).isEmpty())

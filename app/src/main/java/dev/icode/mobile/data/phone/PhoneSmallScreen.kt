@@ -2,6 +2,8 @@ package dev.icode.mobile.data.phone
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -104,9 +106,14 @@ internal object PhoneSmallScreen {
         val scope = MainScope()
         val view = withContext(Dispatchers.Main) {
             val manager = service.getSystemService(WindowManager::class.java)
-            val metrics = service.resources.displayMetrics
-            val width = (metrics.widthPixels * 0.55f).toInt()
-            val height = width * HEIGHT / WIDTH
+            var metrics = service.resources.displayMetrics
+            // Sized by the short side, and never taller than most of the screen: a full-screen video turns it sideways.
+            fun heightNow() = minOf(
+                (minOf(metrics.widthPixels, metrics.heightPixels) * 0.55f).toInt() * HEIGHT / WIDTH,
+                (metrics.heightPixels * 0.75f).toInt(),
+            )
+            val height = heightNow()
+            val width = height * WIDTH / HEIGHT
             val params = WindowManager.LayoutParams(
                 width,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -193,8 +200,26 @@ internal object PhoneSmallScreen {
                 override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
             }
 
+            // Turning the phone resizes the window and keeps it on the screen.
+            val turned = object : ComponentCallbacks {
+                override fun onConfigurationChanged(config: Configuration) {
+                    metrics = service.resources.displayMetrics
+                    val tall = heightNow()
+                    params.width = tall * WIDTH / HEIGHT
+                    screen.layoutParams = screen.layoutParams.apply { this.height = tall }
+                    params.x = params.x.coerceIn(0, (metrics.widthPixels - params.width).coerceAtLeast(0))
+                    params.y = params.y.coerceIn(0, (metrics.heightPixels - tall).coerceAtLeast(0) / 2)
+                    if (root.isAttachedToWindow) manager.updateViewLayout(root, params)
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onLowMemory() = Unit
+            }
+            service.registerComponentCallbacks(turned)
+
             closer = {
                 closer = null
+                service.unregisterComponentCallbacks(turned)
                 val id = current?.displayId
                 current = null
                 viewOf = null

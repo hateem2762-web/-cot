@@ -63,6 +63,14 @@ fun PhoneControlScreen(actions: NavigationActions) {
                         IcodeToggle(smartBatching) { gateway.dispatch(AgentPolicyIntent.SetSmartBatching(it)) }
                     }
                     SettingRow(
+                        "Show Me",
+                        Modifier.fillMaxWidth(),
+                        subtitle = "Say \"show me\" and it draws where to tap instead of tapping",
+                        leadingIcon = Icons.Outlined.Bolt,
+                    ) {
+                        IcodeToggle(snapshot.agentPolicy.showMe) { gateway.dispatch(AgentPolicyIntent.SetShowMe(it)) }
+                    }
+                    SettingRow(
                         "Floating Window",
                         Modifier.fillMaxWidth(),
                         subtitle = "Opens apps in the phone's own small window (needs Shizuku and freeform windows)",

@@ -21,6 +21,9 @@ sealed interface AgentPolicyIntent : ICodeIntent {
     /** Turns opening apps in the phone's floating window on or off (off by default). */
     data class SetFloatingWindow(val enabled: Boolean) : AgentPolicyIntent
 
+    /** Turns "show me" drawing on or off (off by default). */
+    data class SetShowMe(val enabled: Boolean) : AgentPolicyIntent
+
     /** Toggles an optional user hand-over boundary in Settings › Assistant › Rules (#71). */
     data class ToggleHandOverBoundary(val boundary: HandOverBoundary) : AgentPolicyIntent
 

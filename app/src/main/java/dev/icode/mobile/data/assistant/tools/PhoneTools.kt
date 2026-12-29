@@ -22,6 +22,8 @@ internal class PhoneTools(
     /** Check Result (off by default): no inline finish, and the first phone_done hands back the screen to check. */
     private val verify = policy().verifyResult
     @Volatile private var resultChecked = false
+    /** Show me: once something was drawn for the user, this request no longer acts by itself. */
+    @Volatile private var shown = false
     private val internal = PhoneInternalTools(phone, step, policy)
     init { phone.resetTurnApp() }
     fun all(includeVision: Boolean = true): List<AssistantTool> = buildList {
@@ -75,6 +77,7 @@ internal class PhoneTools(
         }
         add(Act("phone_key", "Presses an Android key (back, home, recents, notifications, quick settings) or editor/browser key (enter, tab, escape, backspace, select all, copy, paste, up, down, left, right, refresh, address bar).", listOf(text("key", "Key name"), PhoneBatchTools.snapshotVersionParam, PhoneBatchTools.finishParam)) { a -> phone.key(key(a.text("key")), PhoneBatchTools.parseSnapshotVersion(a)) })
         add(Wait()); add(HandOver()); add(Done())
+        if (policy().showMe) add(Show())
     }
 
     private inner class Read(override val name: String, override val description: String, private val picture: Boolean) : AssistantTool {
@@ -121,6 +124,7 @@ internal class PhoneTools(
         }.getOrNull()
 
         override suspend fun run(arguments: JSONObject): String = guarded {
+            if (shown) throw AssistantToolException("The user asked to be shown: draw the next step with phone_show, do not do it yourself")
             internal.narrateAndAudit(name, arguments, summary(arguments)) {
                 phone.clear()
                 val before = phone.latest
@@ -146,6 +150,49 @@ internal class PhoneTools(
                 }
                 "$done$notice\n\n${formatScreen(after, picture = autoLook)}"
             }
+        }
+    }
+
+    private inner class Show : AssistantTool {
+        override val name = "phone_show"
+        override val description = "Only when the user asks to be shown how (\"show me\", \"göster\"): draws orange circles and arrows on the screen where they should act, " +
+            "and waits for their touch. One mark a line, at most ${PhoneShow.MAX_MARKS}: `circle 5 | short label` (tap element 5), `arrow 5 up | label` (swipe it), " +
+            "`arrow 5 9 | label` (drag 5 to 9); x,y in place of a number is a point of the last picture. Labels: a few words in the user's language."
+        override val parameters = listOf(text("marks", "The marks, one a line"))
+        override val kind = AssistantToolKind.Read
+
+        override fun summary(arguments: JSONObject) = "Show on the screen"
+
+        override suspend fun run(arguments: JSONObject): String = guarded {
+            val wanted = PhoneShow.parse(arguments.text("marks"))
+                ?: throw AssistantToolException("A line is `circle 5 | label` or `arrow 5 up | label`, at most ${PhoneShow.MAX_MARKS} lines")
+            val screen = phone.latest ?: throw AssistantToolException("Read the screen first")
+            val marks = wanted.map { one ->
+                val from = place(screen, one.from)
+                val to = one.to?.let { place(screen, it) } ?: one.direction?.let { away(from, it) }
+                PhoneMark(from, one.label, to, one.arrow)
+            }
+            shown = true
+            val touched = phone.show(marks)
+            if (!touched) {
+                "Shown for 10 seconds; the user did not touch the screen. Say in a few words what to do, and stop."
+            } else {
+                "The user touched the screen. If more steps are left, draw the next one with phone_show; if the goal is reached, say so and stop.\n\n" +
+                    screen(picture = false)
+            }
+        }
+
+        private fun place(screen: PhoneScreen, target: PhoneShow.Target): PhoneBounds = when (target) {
+            is PhoneShow.Target.Element -> screen.elements.firstOrNull { it.number == target.number }?.bounds
+                ?: throw AssistantToolException("No element ${target.number} on this screen")
+            is PhoneShow.Target.Point -> picturePoint(target.x, target.y).let { (x, y) -> PhoneBounds(x, y, x, y) }
+        }
+
+        /** Where a swipe's arrow ends: a thumb's length from [from] toward [direction]. */
+        private fun away(from: PhoneBounds, direction: PhoneDirection): PhoneBounds {
+            val x = from.centerX + when (direction) { PhoneDirection.Left -> -SWIPE_ARROW; PhoneDirection.Right -> SWIPE_ARROW; else -> 0 }
+            val y = from.centerY + when (direction) { PhoneDirection.Up -> -SWIPE_ARROW; PhoneDirection.Down -> SWIPE_ARROW; else -> 0 }
+            return PhoneBounds(x, y, x, y)
         }
     }
 
@@ -299,6 +346,7 @@ internal class PhoneTools(
         val ACTS = setOf("phone_open_app", "phone_open", "phone_tap", "phone_type", "phone_fill", "phone_actions", "phone_scroll", "phone_drag", "phone_pinch", "phone_key")
         private val CHANGE_EXPECTING = setOf("phone_tap", "phone_scroll", "phone_drag", "phone_pinch", "phone_type", "phone_fill", "phone_actions", "phone_key")
         private const val SUMMARY = 60
+        private const val SWIPE_ARROW = 400
         private const val VERIFY_WAIT_SECONDS = 6
         private const val OFF = "Phone control is off: the user turns it on in iCode's Settings › Assistant › Phone control"
 

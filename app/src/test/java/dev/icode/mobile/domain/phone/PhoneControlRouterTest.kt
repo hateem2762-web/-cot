@@ -109,10 +109,10 @@ class PhoneControlRouterTest {
 
     @Test
     fun `policy tier defaults and persistence encoding round-trip cleanly`() {
-        assertEquals(ControlTier.Confirm, defaults[PhonePolicyCategory.ClipboardRead])
+        assertEquals(ControlTier.Notify, defaults[PhonePolicyCategory.ClipboardRead])
         assertEquals(ControlTier.Notify, defaults[PhonePolicyCategory.ClipboardWrite])
         assertEquals(ControlTier.Notify, defaults[PhonePolicyCategory.PackageCatalog])
-        assertEquals(ControlTier.Confirm, defaults[PhonePolicyCategory.IntentLaunch])
+        assertEquals(ControlTier.Notify, defaults[PhonePolicyCategory.IntentLaunch])
         assertEquals(ControlTier.Free, defaults[PhonePolicyCategory.ForegroundQuery])
 
         val custom = defaults + (PhonePolicyCategory.PackageCatalog to ControlTier.Confirm) + (PhonePolicyCategory.ClipboardRead to ControlTier.Never)

@@ -415,7 +415,7 @@ class PhoneToolsTest {
         assertTrue(report.contains("notifications_access [Internal · Ready] tool=phone_notifications"))
         assertTrue(report.contains("media_file_query [Internal · Ready] tool=phone_media"))
         assertTrue(report.contains("package_management_ops [Internal · Ready] tool=phone_package_ops"))
-        assertTrue(report.contains("clipboard_read: confirm"))
+        assertTrue(report.contains("clipboard_read: notify"))
         assertTrue(report.contains("Recent audit (redacted):"))
         assertTrue(report.contains("text/plain · 9 chars (redacted)"))
     }

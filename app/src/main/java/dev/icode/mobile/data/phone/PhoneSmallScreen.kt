@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.SystemClock
 import android.view.Gravity
@@ -82,6 +84,10 @@ internal object PhoneSmallScreen {
     }
 
     private var viewOf: TextureView? = null
+
+    /** Set when the display is iCode's own rather than the shell's. */
+    private var ownDisplay: VirtualDisplay? = null
+    private const val OWN_FLAGS = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
 
     private const val COLOR_OS_HINT =
         "On Oppo, OnePlus or Realme, turn on \"Disable permission monitoring\" in Developer options, then restart Shizuku."
@@ -192,8 +198,11 @@ internal object PhoneSmallScreen {
                 val id = current?.displayId
                 current = null
                 viewOf = null
+                val mine = ownDisplay
+                ownDisplay = null
+                mine?.release()
                 scope.launch {
-                    id?.let { shizuku.releaseDisplay(it) }
+                    if (mine == null) id?.let { shizuku.releaseDisplay(it) }
                     runCatching { manager.removeViewImmediate(root) }
                 }
             }
@@ -202,16 +211,27 @@ internal object PhoneSmallScreen {
             screen
         }
         val surface = withTimeoutOrNull(3_000L) { surfaceReady.await() }
+        // First the shell's own, trusted display. Where its service does not start (some Oppo, Transsion and
+        // Xiaomi builds), iCode makes the display itself: the shell can still open apps on it and touch it.
         val made = surface?.let { shizuku.createDisplay(it, WIDTH, HEIGHT, DPI) }
-        val id = made?.first ?: -1
+        var id = made?.first ?: -1
+        var why = when {
+            surface == null -> "the floating window got no drawing surface"
+            made == null -> "Shizuku's shell service did not start"
+            else -> made.second
+        }
+        if (id < 0 && surface != null) {
+            runCatching {
+                service.getSystemService(DisplayManager::class.java)
+                    .createVirtualDisplay("iCode small screen", WIDTH, HEIGHT, DPI, surface, OWN_FLAGS)
+            }.onSuccess { display ->
+                ownDisplay = display
+                id = display?.display?.displayId ?: -1
+            }.onFailure { why = "$why; ${it.toString().take(200)}" }
+        }
         if (id < 0) {
-            val why = when {
-                surface == null -> "the floating window got no drawing surface"
-                made == null -> "Shizuku's shell service did not start"
-                else -> made.second
-            }
             withContext(Dispatchers.Main) { close() }
-            fail(service, "This phone did not let Shizuku make a second screen: $why. $COLOR_OS_HINT")
+            fail(service, "This phone did not make a second screen: $why. $COLOR_OS_HINT")
         }
         viewOf = view
         return Open(id, component, view, shizuku, own).also { current = it }

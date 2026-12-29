@@ -246,7 +246,7 @@ internal class ShizukuShell(private val context: Context) {
         /** Shizuku's UserService is stable from API 11 (its own README). */
         private const val MIN_VERSION = 11
         private const val REQUEST = 0x1c0d
-        private const val USER_SERVICE_BIND_MILLIS = 2_000L
+        private const val USER_SERVICE_BIND_MILLIS = 5_000L
         private const val MAX_OUTPUT = 512 * 1024
         private const val MAX_PNG = 64 * 1024 * 1024
         private const val MAX_ERROR = 4_000

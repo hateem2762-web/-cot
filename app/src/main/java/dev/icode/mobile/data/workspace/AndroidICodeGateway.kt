@@ -174,7 +174,7 @@ class AndroidICodeGateway internal constructor(context: Context) : ICodeGateway 
     private val runs = RunCoordinator(stateHolder, scope, runtimeLayout, execution, appContext)
     /** Phone control and voice (docs/voice-and-phone-control.md): the accessibility service, Shizuku, the bubble; the microphone, spoken answers. */
     private val policy = AgentPolicyCoordinator(appContext, stateHolder)
-    private val phone = PhoneCoordinator(appContext, stateHolder, scope, { policy.current.phoneBatch }, { policy.current.floatingWindow }) { policy.current.smallScreen }
+    private val phone = PhoneCoordinator(appContext, stateHolder, scope, { policy.current.phoneBatch }, { policy.current.floatingWindow })
     private val voice = VoiceCoordinator(appContext, stateHolder, scope, LiveAssistantBridge(::sendLiveVoice, ::stopLiveVoice, ::recordLiveVoice))
     /** iCode's assistant (docs/assistant-and-mcp.md): its turns are its own jobs, its tools iCode's owners. */
     private val assistant: AssistantCoordinator = AssistantCoordinator.create(

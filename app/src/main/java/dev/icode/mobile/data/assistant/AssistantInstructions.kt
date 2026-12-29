@@ -240,9 +240,6 @@ internal object AssistantInstructions {
         if (policy.floatingWindow) {
             appendLine("- Floating Window is ON: open apps with phone_open_app only (not phone_launch or phone_open), so they come up in a small window over what the user is watching. Act only on that app's elements, never on the app behind it. If opening it fails, tell the user the exact error and stop.")
         }
-        if (policy.smallScreen && !policy.floatingWindow) {
-            appendLine("- Small Screen is ON: open apps with phone_open_app only (not phone_launch or phone_open), so they run in a small floating window and what the user is watching is left alone. Once it is open, phone_ screen tools see and operate that window only; act one step at a time. If opening on the small screen fails, tell the user the exact error and stop: do not open the app full screen instead, and do not guess a reason.")
-        }
         if (policy.verifyResult) {
             appendLine("- Check Result is ON: a tap is not the result. Before finishing, make sure the user's goal is really reached on screen, then call phone_done. It waits and shows you the screen once more: check it, fix what is wrong, and call phone_done again.")
             appendLine("- For a video or music request, the goal is that the requested content itself is playing. If an ad is playing, tap its Skip button; if there is no button yet, use phone_wait and look again.")

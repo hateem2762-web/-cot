@@ -58,8 +58,6 @@ data class AgentPolicy(
     val smartBatching: Boolean = true,
     /** Opt-in: before finishing a phone task, wait and check that the goal was really reached. */
     val verifyResult: Boolean = false,
-    /** Opt-in: apps the assistant opens run in a small floating window, on a display of their own. */
-    val smallScreen: Boolean = false,
     /** Opt-in: apps the assistant opens come up in the phone's own floating (freeform) window. */
     val floatingWindow: Boolean = false,
     /** Opt-in: asked to "show me", the assistant draws where to tap instead of tapping. */

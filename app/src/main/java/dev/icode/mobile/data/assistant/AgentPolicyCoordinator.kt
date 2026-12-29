@@ -38,7 +38,6 @@ internal class AgentPolicyCoordinator(
             is AgentPolicyIntent.SetCheckInSteps -> setCheckInSteps(intent.steps)
             is AgentPolicyIntent.SetSmartBatching -> setSmartBatching(intent.enabled)
             is AgentPolicyIntent.SetVerifyResult -> setVerifyResult(intent.enabled)
-            is AgentPolicyIntent.SetSmallScreen -> setSmallScreen(intent.enabled)
             is AgentPolicyIntent.SetFloatingWindow -> setFloatingWindow(intent.enabled)
             is AgentPolicyIntent.SetShowMe -> setShowMe(intent.enabled)
             is AgentPolicyIntent.ToggleHandOverBoundary -> toggleHandOver(intent.boundary)
@@ -63,11 +62,6 @@ internal class AgentPolicyCoordinator(
     fun setVerifyResult(enabled: Boolean): AgentPolicy = synchronized(lock) {
         preferences.edit { putBoolean(KEY_VERIFY_RESULT, enabled) }
         publish(current.copy(verifyResult = enabled))
-    }
-
-    fun setSmallScreen(enabled: Boolean): AgentPolicy = synchronized(lock) {
-        preferences.edit { putBoolean(KEY_SMALL_SCREEN, enabled) }
-        publish(current.copy(smallScreen = enabled))
     }
 
     fun setFloatingWindow(enabled: Boolean): AgentPolicy = synchronized(lock) {
@@ -119,7 +113,6 @@ internal class AgentPolicyCoordinator(
         ),
         smartBatching = preferences.getBoolean(KEY_SMART_BATCHING, true),
         verifyResult = preferences.getBoolean(KEY_VERIFY_RESULT, false),
-        smallScreen = preferences.getBoolean(KEY_SMALL_SCREEN, false),
         floatingWindow = preferences.getBoolean(KEY_FLOATING_WINDOW, false),
         showMe = preferences.getBoolean(KEY_SHOW_ME, false),
         extraHandOvers = AgentPolicy.parseHandOvers(preferences.getString(KEY_EXTRA_HAND_OVERS, "") ?: ""),
@@ -138,7 +131,6 @@ internal class AgentPolicyCoordinator(
         const val KEY_CHECK_IN_STEPS = "check_in_steps_v2"
         const val KEY_SMART_BATCHING = "smart_batching"
         const val KEY_VERIFY_RESULT = "verify_result"
-        const val KEY_SMALL_SCREEN = "small_screen"
         const val KEY_FLOATING_WINDOW = "floating_window"
         const val KEY_SHOW_ME = "show_me"
         const val KEY_EXTRA_HAND_OVERS = "extra_hand_overs"

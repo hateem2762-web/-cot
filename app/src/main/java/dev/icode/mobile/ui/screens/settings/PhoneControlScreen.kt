@@ -79,14 +79,6 @@ fun PhoneControlScreen(actions: NavigationActions) {
                         IcodeToggle(snapshot.agentPolicy.floatingWindow) { gateway.dispatch(AgentPolicyIntent.SetFloatingWindow(it)) }
                     }
                     SettingRow(
-                        "Small Screen",
-                        Modifier.fillMaxWidth(),
-                        subtitle = "Opens apps in a floating window (needs Shizuku, Android 13+)",
-                        leadingIcon = Icons.Outlined.BubbleChart,
-                    ) {
-                        IcodeToggle(snapshot.agentPolicy.smallScreen) { gateway.dispatch(AgentPolicyIntent.SetSmallScreen(it)) }
-                    }
-                    SettingRow(
                         "Check Result",
                         Modifier.fillMaxWidth(),
                         subtitle = "Waits and checks the task really worked before finishing (slower)",

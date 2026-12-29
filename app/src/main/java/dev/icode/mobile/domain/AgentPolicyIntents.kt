@@ -15,9 +15,6 @@ sealed interface AgentPolicyIntent : ICodeIntent {
     /** Turns the check of a phone task's result before finishing on or off (off by default). */
     data class SetVerifyResult(val enabled: Boolean) : AgentPolicyIntent
 
-    /** Turns the small floating screen on or off (off by default). */
-    data class SetSmallScreen(val enabled: Boolean) : AgentPolicyIntent
-
     /** Turns opening apps in the phone's floating window on or off (off by default). */
     data class SetFloatingWindow(val enabled: Boolean) : AgentPolicyIntent
 

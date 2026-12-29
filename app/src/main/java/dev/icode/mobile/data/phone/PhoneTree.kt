@@ -38,7 +38,6 @@ internal object PhoneTree {
 
     /** Lightweight active-window loading probe avoiding full multi-window serialization (#90). */
     fun hasVisibleLoadingIndicator(service: AccessibilityService): Boolean {
-        if (PhoneSmallScreen.current != null) return false
         val root = runCatching { service.rootInActiveWindow }.getOrNull() ?: return false
         return scanLoading(root, depth = 0, remaining = intArrayOf(MAX_LOADING_SCAN_NODES))
     }
@@ -52,14 +51,8 @@ internal object PhoneTree {
     ): Read {
         val nodes = HashMap<List<Int>, AccessibilityNodeInfo>()
         val metrics = service.resources.displayMetrics
-        val small = PhoneSmallScreen.current
-        val display = if (small != null) {
-            PhoneBounds(0, 0, PhoneSmallScreen.WIDTH, PhoneSmallScreen.HEIGHT)
-        } else {
-            PhoneBounds(0, 0, metrics.widthPixels, metrics.heightPixels).takeUnless { it.empty }
-        }
-        val listed = if (small != null) service.windowsOnAllDisplays.get(small.displayId).orEmpty() else service.windows
-        val sorted = listed.sortedByDescending { it.layer }
+        val display = PhoneBounds(0, 0, metrics.widthPixels, metrics.heightPixels).takeUnless { it.empty }
+        val sorted = service.windows.sortedByDescending { it.layer }
         val parsedWindowIds = HashSet<Int>()
         val skippedOverlayIds = HashSet<Int>()
         val windows = ArrayList<PhoneWindow>(sorted.size + 1)
@@ -78,7 +71,7 @@ internal object PhoneTree {
         }
         // Fallback for transient popups/dialogs (ListPopupWindow, AlertDialog, pickers) whose active
         // window is reachable via rootInActiveWindow even if service.windows returned null root or lagged.
-        service.rootInActiveWindow?.takeIf { small == null }?.let { activeRoot ->
+        service.rootInActiveWindow?.let { activeRoot ->
             val activePkg = activeRoot.packageName?.toString().orEmpty()
             val activeWinId = activeRoot.windowId
             val activeType = activeRoot.window?.type

@@ -8,7 +8,6 @@ import android.graphics.BitmapFactory
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
-import android.view.Surface
 import dev.icode.mobile.BuildConfig
 import dev.icode.mobile.data.phone.PhoneCapture
 import dev.icode.mobile.domain.phone.PhoneShot
@@ -106,19 +105,6 @@ internal class ShizukuShell(private val context: Context) {
                 }
             }
         }
-    }
-
-    /** A new display drawn into [surface]; its id, or null when the shell service cannot make one. */
-    suspend fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int): Pair<Int, String>? {
-        if (state() != ShizukuState.Ready) return null
-        return callUserService(
-            ShellUserService.CREATE_DISPLAY,
-            { surface.writeToParcel(this, 0); writeInt(width); writeInt(height); writeInt(dpi) },
-        ) { it.readInt() to it.readString().orEmpty() }
-    }
-
-    suspend fun releaseDisplay(id: Int) {
-        callUserService(ShellUserService.RELEASE_DISPLAY, { writeInt(id) }) { }
     }
 
     /** Turns iCode's accessibility service on, restricted settings allowed first: one tap instead of Android's walk. */
@@ -246,7 +232,7 @@ internal class ShizukuShell(private val context: Context) {
         /** Shizuku's UserService is stable from API 11 (its own README). */
         private const val MIN_VERSION = 11
         private const val REQUEST = 0x1c0d
-        private const val USER_SERVICE_BIND_MILLIS = 5_000L
+        private const val USER_SERVICE_BIND_MILLIS = 2_000L
         private const val MAX_OUTPUT = 512 * 1024
         private const val MAX_PNG = 64 * 1024 * 1024
         private const val MAX_ERROR = 4_000

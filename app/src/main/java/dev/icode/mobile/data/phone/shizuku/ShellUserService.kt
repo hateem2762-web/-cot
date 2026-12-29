@@ -1,13 +1,6 @@
 package dev.icode.mobile.data.phone.shizuku
 
 import android.content.Context
-import android.view.Surface
-import android.os.Process
-import android.hardware.display.VirtualDisplay
-import android.hardware.display.DisplayManager
-import android.content.ContextWrapper
-import android.content.AttributionSource
-import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
 import android.os.Binder
 import android.os.Parcel
@@ -25,14 +18,9 @@ import kotlin.system.exitProcess
  * call. No AIDL: the transactions are written by hand, here and in [ShizukuShell].
  */
 class ShellUserService() : Binder() {
-    /** Shizuku 13 hands the service a Context; the small screen's display is made with it. */
+    /** Shizuku 13 hands the service a Context; it needs none. */
     @Keep
-    constructor(context: Context) : this() {
-        this.context = context
-    }
-
-    private var context: Context? = null
-    private val displays = HashMap<Int, VirtualDisplay>()
+    constructor(@Suppress("UNUSED_PARAMETER") context: Context) : this()
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = when (code) {
         RUN -> {
@@ -54,55 +42,8 @@ class ShellUserService() : Binder() {
             reply?.writeFloat(shot?.scale ?: 0f)
             true
         }
-        CREATE_DISPLAY -> {
-            data.enforceInterface(DESCRIPTOR)
-            val surface = Surface.CREATOR.createFromParcel(data)
-            val width = data.readInt()
-            val height = data.readInt()
-            val dpi = data.readInt()
-            // Some makers refuse a few of the flags: the full set first, then the basic ones.
-            var id = -1
-            var why = ""
-            for (flags in intArrayOf(DISPLAY_FLAGS, BASIC_FLAGS)) {
-                runCatching { createDisplay(surface, width, height, dpi, flags) }
-                    .onSuccess { id = it }
-                    .onFailure { why = (it.cause ?: it).toString().take(300) }
-                if (id >= 0) break
-            }
-            reply?.writeNoException()
-            reply?.writeInt(id)
-            reply?.writeString(why)
-            true
-        }
-        RELEASE_DISPLAY -> {
-            data.enforceInterface(DESCRIPTOR)
-            displays.remove(data.readInt())?.release()
-            reply?.writeNoException()
-            true
-        }
         DESTROY -> exitProcess(0)
         else -> super.onTransact(code, data, reply, flags)
-    }
-
-    /** A display of its own, drawn into [surface]. Made as the shell, which alone may start other apps on it. */
-    private fun createDisplay(surface: Surface, width: Int, height: Int, dpi: Int, flags: Int): Int {
-        val base = context ?: return -1
-        val shell = object : ContextWrapper(base) {
-            override fun getPackageName() = SHELL_PACKAGE
-            override fun getOpPackageName() = SHELL_PACKAGE
-            override fun getApplicationContext(): Context = this
-
-            @SuppressLint("NewApi")
-            override fun getAttributionSource(): AttributionSource =
-                AttributionSource.Builder(Process.SHELL_UID).setPackageName(SHELL_PACKAGE).build()
-        }
-        val constructor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
-        constructor.isAccessible = true
-        val display = constructor.newInstance(shell).createVirtualDisplay("iCode small screen", width, height, dpi, surface, flags)
-            ?: return -1
-        val id = display.display.displayId
-        displays[id] = display
-        return id
     }
 
     /** [command] run by `sh`: its exit code, its output up to [max] bytes, and the start of its errors. */
@@ -134,20 +75,6 @@ class ShellUserService() : Binder() {
         const val DESCRIPTOR = "dev.icode.mobile.shell"
         const val RUN = FIRST_CALL_TRANSACTION
         const val SCREENSHOT = FIRST_CALL_TRANSACTION + 1
-
-        const val CREATE_DISPLAY = FIRST_CALL_TRANSACTION + 2
-        const val RELEASE_DISPLAY = FIRST_CALL_TRANSACTION + 3
-        private const val SHELL_PACKAGE = "com.android.shell"
-
-        /**
-         * Android's VirtualDisplay flags, hidden ones by number: public, own content only, touch,
-         * rotates with content, content destroyed on removal, trusted, own display group, always
-         * unlocked, no touch feedback.
-         */
-        private const val DISPLAY_FLAGS = 1 or 8 or 64 or 128 or 256 or 1024 or 2048 or 4096 or 8192
-
-        /** Public, own content only, touch, rotates, content destroyed on removal, trusted. */
-        private const val BASIC_FLAGS = 1 or 8 or 64 or 128 or 256 or 1024
 
         /** Shizuku's own code for destroy, outside AIDL's numbering (its UserService documentation). */
         const val DESTROY = 16777115

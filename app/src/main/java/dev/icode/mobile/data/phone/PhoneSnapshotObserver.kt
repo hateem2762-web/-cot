@@ -100,12 +100,10 @@ internal class PhoneSnapshotObserver(
         if (expectedVersion != null && expectedVersion > service.snapshotVersion) {
             throw screenChanged(expectedVersion, service.snapshotVersion, service.foregroundPackage)
         }
-        // The small screen: what moves on the main screen says nothing about it; the node itself is checked below.
-        val small = PhoneSmallScreen.current != null
-        if (!small && read != null && read.screen.windowVersion > 0L && service.windowVersion != read.screen.windowVersion) {
+        if (read != null && read.screen.windowVersion > 0L && service.windowVersion != read.screen.windowVersion) {
             throw screenChanged(read.screen.snapshotVersion, service.snapshotVersion, service.foregroundPackage)
         }
-        if (!small && read != null) {
+        if (read != null) {
             val activePkg = runCatching {
                 service.rootInActiveWindow?.takeUnless { it.window?.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }?.packageName?.toString()
             }.getOrNull()

@@ -234,7 +234,10 @@ internal object AssistantInstructions {
         }
         appendLine("- If an action reports no change or fails, adapt strategy immediately (e.g. try phone_scroll on a wheel/picker instead of repeating phone_tap) — never repeat the same failing call.")
         appendLine("- Follow the shared hand-over boundaries above with phone_hand_over (say what to do and wait). Do not hand over routine scrolling or picker tasks you can do yourself.")
-        if (policy.smallScreen) {
+        if (policy.floatingWindow) {
+            appendLine("- Floating Window is ON: open apps with phone_open_app only (not phone_launch or phone_open), so they come up in a small window over what the user is watching. Act only on that app's elements, never on the app behind it. If opening it fails, tell the user the exact error and stop.")
+        }
+        if (policy.smallScreen && !policy.floatingWindow) {
             appendLine("- Small Screen is ON: open apps with phone_open_app only (not phone_launch or phone_open), so they run in a small floating window and what the user is watching is left alone. Once it is open, phone_ screen tools see and operate that window only; act one step at a time. If opening on the small screen fails, tell the user the exact error and stop: do not open the app full screen instead, and do not guess a reason.")
         }
         if (policy.verifyResult) {

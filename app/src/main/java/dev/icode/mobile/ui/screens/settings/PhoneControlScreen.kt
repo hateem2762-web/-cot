@@ -63,6 +63,14 @@ fun PhoneControlScreen(actions: NavigationActions) {
                         IcodeToggle(smartBatching) { gateway.dispatch(AgentPolicyIntent.SetSmartBatching(it)) }
                     }
                     SettingRow(
+                        "Floating Window",
+                        Modifier.fillMaxWidth(),
+                        subtitle = "Opens apps in the phone's own small window (needs Shizuku and freeform windows)",
+                        leadingIcon = Icons.Outlined.BubbleChart,
+                    ) {
+                        IcodeToggle(snapshot.agentPolicy.floatingWindow) { gateway.dispatch(AgentPolicyIntent.SetFloatingWindow(it)) }
+                    }
+                    SettingRow(
                         "Small Screen",
                         Modifier.fillMaxWidth(),
                         subtitle = "Opens apps in a floating window (needs Shizuku, Android 13+)",

@@ -60,6 +60,8 @@ data class AgentPolicy(
     val verifyResult: Boolean = false,
     /** Opt-in: apps the assistant opens run in a small floating window, on a display of their own. */
     val smallScreen: Boolean = false,
+    /** Opt-in: apps the assistant opens come up in the phone's own floating (freeform) window. */
+    val floatingWindow: Boolean = false,
     /** Extra user-selected boundaries where the assistant must pause and hand over first (#71). */
     val extraHandOvers: Set<HandOverBoundary> = emptySet(),
     /** Free-form user operating instructions shared between Rules settings and every turn (#71). */

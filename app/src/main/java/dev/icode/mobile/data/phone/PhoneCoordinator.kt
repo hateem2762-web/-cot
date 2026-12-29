@@ -32,6 +32,7 @@ internal class PhoneCoordinator(
     private val stateHolder: ICodeStateHolder,
     private val scope: CoroutineScope,
     batchCapacity: () -> PhoneBatchCapacity = { PhoneBatchCapacity.Auto },
+    floatingWindow: () -> Boolean = { false },
     smallScreen: () -> Boolean = { false },
 ) {
     private val app = context.applicationContext
@@ -68,6 +69,7 @@ internal class PhoneCoordinator(
     val control: PhoneControl = AndroidPhoneControl(
         launcher = launcher,
         shizuku = shizuku,
+        floatingWindow = floatingWindow,
         smallScreen = smallScreen,
         own = app.packageName,
         batchCapacity = batchCapacity,

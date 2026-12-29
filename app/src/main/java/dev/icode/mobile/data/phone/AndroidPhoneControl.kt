@@ -29,6 +29,7 @@ internal class AndroidPhoneControl(
     private val lockedCheck: () -> Boolean = { false },
     private val onLastAppChanged: (String?) -> Unit = {},
     private val smallScreen: () -> Boolean = { false },
+    private val floatingWindow: () -> Boolean = { false },
 ) : PhoneControl {
     private val gestures = PhoneGestures(shizuku, own)
     private val nodeActions = PhoneNodeActions(gestures)
@@ -253,7 +254,7 @@ internal class AndroidPhoneControl(
         return done
     }
 
-    override suspend fun openApp(name: String): String = if (smallScreen()) openSmall(name) else opened { intentLauncher?.openApp(name)?.also { recordApp(it.launchedPackage) }?.summary ?: launcher.openAppWithPackage(name).also { recordApp(it.second) }.first }
+    override suspend fun openApp(name: String): String = if (floatingWindow()) openFloating(name) else if (smallScreen()) openSmall(name) else opened { intentLauncher?.openApp(name)?.also { recordApp(it.launchedPackage) }?.summary ?: launcher.openAppWithPackage(name).also { recordApp(it.second) }.first }
     override suspend fun openLink(link: String): String = opened { intentLauncher?.openLink(link)?.summary ?: launcher.openLink(link) }.also { recordApp(PhoneService.current.value?.rootInActiveWindow?.packageName?.toString()) }
     override suspend fun openSettings(name: String, app: String?): String = opened { recordApp(SETTINGS_PKG); intentLauncher?.openSettings(name, app)?.summary ?: launcher.openSettings(name, app) }
     override suspend fun clear() { if (PhoneSmallScreen.current == null) service().overlays?.clearScreen() }
@@ -281,6 +282,35 @@ internal class AndroidPhoneControl(
                     PhoneCaptureResult.Success(if (marked && screen != null) PhoneMarks.annotateShot(raw, screen) else raw)
                 } ?: res
             }
+        }
+    }
+
+    /** The phone's own freeform window, asked for by the shell: the real app, on the real screen. */
+    private suspend fun openFloating(name: String): String = lock.withLock {
+        val found = PhonePlaces.app(name, launcher.apps())
+        val app = (found as? PhonePlaces.Found.One)?.value ?: throw PhoneException("No single app called “$name” is installed")
+        PhoneSmallScreen.close()
+        val started = SystemClock.uptimeMillis()
+        val result = shizuku.run("am start --windowingMode 5 -f 0x10000000 -n '${app.packageName}/${app.activity}'")
+            ?: throw PhoneException("The floating window needs Shizuku running and allowed for iCode")
+        if (!result.ok || result.text.contains("Error:") || result.error.contains("Exception")) {
+            throw PhoneException("This phone did not open ${app.label} in a floating window: ${result.error.ifBlank { result.text }.take(300)}")
+        }
+        recordApp(app.packageName)
+        lastRead = null
+        lastSettledAt = PhoneSettler.settle(started, PhoneSettler.Profile.Navigation)
+        // An app already open full screen, or a phone that ignores the request, comes up full size: say so.
+        val screen = service().resources.displayMetrics
+        val full = service().windows.any { window ->
+            val bounds = android.graphics.Rect().also(window::getBoundsInScreen)
+            window.root?.packageName?.toString() == app.packageName &&
+                bounds.width() >= screen.widthPixels && bounds.height() >= screen.heightPixels * 3 / 4
+        }
+        if (full) {
+            "Opened ${app.label}, but it came up full screen, not floating. Tell the user: close it from recent apps and try again, " +
+                "with freeform windows turned on in Developer options."
+        } else {
+            "Opened ${app.label} in a floating window"
         }
     }
 

@@ -34,6 +34,9 @@ enum class LiveVoiceTransport(val label: String) {
 
     /** Universal hands-free streaming loop (any STT + assistant LLM/tools + streaming TTS + AEC barge-in). */
     StreamingPipeline("Live Voice"),
+
+    /** Gemini Live on the user's Gemini key: opt-in, in Phone Control's settings. */
+    GeminiLive("Gemini Live"),
 }
 
 /** Snapshot of an active or idle real-time voice conversation session (Issue #67). */

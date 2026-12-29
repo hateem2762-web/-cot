@@ -69,6 +69,26 @@ internal object PhoneCapture {
         }
     }
 
+    /** One picture as the screen is, for a live talk: nothing of iCode's is hidden first, so nothing blinks. */
+    suspend fun glance(service: AccessibilityService): ByteArray? {
+        val result = (take(service) as? TakeOutcome.Ok)?.screenshot ?: return null
+        val full = try {
+            val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+            try {
+                hardware?.copy(Bitmap.Config.ARGB_8888, false)
+            } finally {
+                hardware?.recycle()
+            }
+        } finally {
+            result.hardwareBuffer.close()
+        } ?: return null
+        return try {
+            shrink(full).jpeg
+        } finally {
+            full.recycle()
+        }
+    }
+
     fun describeError(errorCode: Int): String = when (errorCode) {
         AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> "the window is secure"
         AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Android screenshot rate limit was hit"

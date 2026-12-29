@@ -174,6 +174,9 @@ internal interface PhoneControl {
     /** The screen made the turn's before an act: iCode's floating panel out of its way, or waited for while the user looks at it. */
     suspend fun clear()
 
+    /** The screen as a small JPEG for a live talk, without hiding iCode's own marks; null when it cannot or may not be seen. */
+    suspend fun glance(): ByteArray? = null
+
     /** Draws [marks] over the screen until a touch, a new window, "dur" or 10 seconds. */
     suspend fun show(marks: List<PhoneMark>): PhoneShowEnd = throw PhoneException("This phone cannot draw on the screen")
 

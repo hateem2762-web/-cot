@@ -45,6 +45,8 @@ internal class LiveVoiceCoordinator(
     private val stopAssistant: () -> Unit,
     private val recordVoiceExchange: (userText: String, assistantText: String) -> Unit,
     private val onLevel: (Float) -> Unit,
+    /** Gemini Live's key and hands while its setting is on; null while it is off. */
+    private val gemini: () -> Pair<String?, GeminiLiveHands>? = { null },
 ) {
     private val focus = VoiceFocus(context)
     private val audioManager by lazy { context.applicationContext.getSystemService(AudioManager::class.java) }
@@ -131,10 +133,20 @@ internal class LiveVoiceCoordinator(
     }
 
     private fun buildTransport(requested: LiveVoiceTransport?): LiveTransport {
+        gemini()?.let { (key, hands) ->
+            return GeminiLiveSession(
+                http = http(),
+                apiKey = key,
+                audio = AndroidLiveMicrophone(muted = { muted }, onLevel = onLevel),
+                outputFactory = { VoicePlayer(communication = true) },
+                hands = hands,
+                muted = { muted },
+            )
+        }
         val realtimeConfig = resolveOpenAiRealtime()
         val useRealtime = when (requested) {
             LiveVoiceTransport.OpenAiRealtime -> realtimeConfig != null
-            LiveVoiceTransport.StreamingPipeline -> false
+            LiveVoiceTransport.StreamingPipeline, LiveVoiceTransport.GeminiLive -> false
             null -> realtimeConfig != null && preferOpenAiRealtime()
         }
         val mic = AndroidLiveMicrophone(muted = { muted }, onLevel = onLevel)
@@ -195,7 +207,8 @@ internal class LiveVoiceCoordinator(
         override fun onAssistantTranscript(text: String, final: Boolean) = update { it.copy(assistantTranscript = text) }
         override fun onTurnCompleted(userText: String, assistantText: String) {
             update { it.copy(turns = it.turns + 1) }
-            if (transport == LiveVoiceTransport.OpenAiRealtime && (userText.isNotBlank() || assistantText.isNotBlank())) {
+            val own = transport == LiveVoiceTransport.OpenAiRealtime || (transport == LiveVoiceTransport.GeminiLive && gemini()?.second?.planned == false)
+            if (own && (userText.isNotBlank() || assistantText.isNotBlank())) {
                 recordVoiceExchange(userText, assistantText)
             }
         }

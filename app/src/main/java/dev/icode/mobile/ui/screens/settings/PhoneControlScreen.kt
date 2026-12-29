@@ -63,6 +63,22 @@ fun PhoneControlScreen(actions: NavigationActions) {
                         IcodeToggle(smartBatching) { gateway.dispatch(AgentPolicyIntent.SetSmartBatching(it)) }
                     }
                     SettingRow(
+                        "Gemini Live",
+                        Modifier.fillMaxWidth(),
+                        subtitle = "Live voice uses gemini-4-live on your Gemini key; your screen is sent to Google while you talk",
+                        leadingIcon = Icons.Outlined.BubbleChart,
+                    ) {
+                        IcodeToggle(snapshot.agentPolicy.geminiLive) { gateway.dispatch(AgentPolicyIntent.SetGeminiLive(it)) }
+                    }
+                    SettingRow(
+                        "Live + Planner",
+                        Modifier.fillMaxWidth(),
+                        subtitle = "With Gemini Live: it talks and watches, your assistant model does the taps",
+                        leadingIcon = Icons.Outlined.Bolt,
+                    ) {
+                        IcodeToggle(snapshot.agentPolicy.geminiPlanner) { gateway.dispatch(AgentPolicyIntent.SetGeminiPlanner(it)) }
+                    }
+                    SettingRow(
                         "Show Me",
                         Modifier.fillMaxWidth(),
                         subtitle = "Say \"show me\" and it draws where to tap instead of tapping",

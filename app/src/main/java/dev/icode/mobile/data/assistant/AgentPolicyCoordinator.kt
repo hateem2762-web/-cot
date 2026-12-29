@@ -40,6 +40,8 @@ internal class AgentPolicyCoordinator(
             is AgentPolicyIntent.SetVerifyResult -> setVerifyResult(intent.enabled)
             is AgentPolicyIntent.SetFloatingWindow -> setFloatingWindow(intent.enabled)
             is AgentPolicyIntent.SetShowMe -> setShowMe(intent.enabled)
+            is AgentPolicyIntent.SetGeminiLive -> setGeminiLive(intent.enabled)
+            is AgentPolicyIntent.SetGeminiPlanner -> setGeminiPlanner(intent.enabled)
             is AgentPolicyIntent.ToggleHandOverBoundary -> toggleHandOver(intent.boundary)
             is AgentPolicyIntent.SetCustomInstructions -> setCustomInstructions(intent.instructions)
             is AgentPolicyIntent.SetPhoneCapabilityTier -> setPhoneTier(intent.category, intent.tier)
@@ -72,6 +74,16 @@ internal class AgentPolicyCoordinator(
     fun setShowMe(enabled: Boolean): AgentPolicy = synchronized(lock) {
         preferences.edit { putBoolean(KEY_SHOW_ME, enabled) }
         publish(current.copy(showMe = enabled))
+    }
+
+    fun setGeminiLive(enabled: Boolean): AgentPolicy = synchronized(lock) {
+        preferences.edit { putBoolean(KEY_GEMINI_LIVE, enabled) }
+        publish(current.copy(geminiLive = enabled))
+    }
+
+    fun setGeminiPlanner(enabled: Boolean): AgentPolicy = synchronized(lock) {
+        preferences.edit { putBoolean(KEY_GEMINI_PLANNER, enabled) }
+        publish(current.copy(geminiPlanner = enabled))
     }
 
     fun toggleHandOver(boundary: HandOverBoundary): AgentPolicy = synchronized(lock) {
@@ -115,6 +127,8 @@ internal class AgentPolicyCoordinator(
         verifyResult = preferences.getBoolean(KEY_VERIFY_RESULT, false),
         floatingWindow = preferences.getBoolean(KEY_FLOATING_WINDOW, false),
         showMe = preferences.getBoolean(KEY_SHOW_ME, false),
+        geminiLive = preferences.getBoolean(KEY_GEMINI_LIVE, false),
+        geminiPlanner = preferences.getBoolean(KEY_GEMINI_PLANNER, false),
         extraHandOvers = AgentPolicy.parseHandOvers(preferences.getString(KEY_EXTRA_HAND_OVERS, "") ?: ""),
         customInstructions = AgentPolicy.cleanInstructions(preferences.getString(KEY_CUSTOM_INSTRUCTIONS, "") ?: ""),
         phoneTiers = PhonePolicyCategory.parseTiers(preferences.getString(KEY_PHONE_TIERS, "") ?: ""),
@@ -133,6 +147,8 @@ internal class AgentPolicyCoordinator(
         const val KEY_VERIFY_RESULT = "verify_result"
         const val KEY_FLOATING_WINDOW = "floating_window"
         const val KEY_SHOW_ME = "show_me"
+        const val KEY_GEMINI_LIVE = "gemini_live"
+        const val KEY_GEMINI_PLANNER = "gemini_planner"
         const val KEY_EXTRA_HAND_OVERS = "extra_hand_overs"
         const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
         const val KEY_PHONE_TIERS = "phone_tiers_v2"

@@ -175,7 +175,9 @@ class AndroidICodeGateway internal constructor(context: Context) : ICodeGateway 
     /** Phone control and voice (docs/voice-and-phone-control.md): the accessibility service, Shizuku, the bubble; the microphone, spoken answers. */
     private val policy = AgentPolicyCoordinator(appContext, stateHolder)
     private val phone = PhoneCoordinator(appContext, stateHolder, scope, { policy.current.phoneBatch }, { policy.current.floatingWindow })
-    private val voice = VoiceCoordinator(appContext, stateHolder, scope, LiveAssistantBridge(::sendLiveVoice, ::stopLiveVoice, ::recordLiveVoice))
+    private val voice = VoiceCoordinator(appContext, stateHolder, scope, LiveAssistantBridge(::sendLiveVoice, ::stopLiveVoice, ::recordLiveVoice)) {
+        if (policy.current.geminiLive) PhoneLiveHands(phone.control, policy::current, stateHolder.snapshot, ::sendPlannedTask, ::stopLiveVoice) else null
+    }
     /** iCode's assistant (docs/assistant-and-mcp.md): its turns are its own jobs, its tools iCode's owners. */
     private val assistant: AssistantCoordinator = AssistantCoordinator.create(
         appContext, stateHolder, scope,
@@ -330,6 +332,7 @@ class AndroidICodeGateway internal constructor(context: Context) : ICodeGateway 
         stateHolder.emit(ICodeEffect.SystemPermissionResolved(permission, granted))
     }
     private fun sendLiveVoice(text: String) { if (!stateHolder.current.assistant.opened) dispatch(ICodeIntent.OpenAssistant(inWorkspace = true)); dispatch(ICodeIntent.SendAssistantMessage(text, aloud = true)) }
+    private fun sendPlannedTask(text: String) { if (!stateHolder.current.assistant.opened) dispatch(ICodeIntent.OpenAssistant(inWorkspace = true)); dispatch(ICodeIntent.SendAssistantMessage(text)) }
     private fun stopLiveVoice() = dispatch(ICodeIntent.StopAssistant)
     private fun recordLiveVoice(user: String, reply: String): Unit = assistant.recordVoiceExchange(user, reply)
     /** No screen is left: what serves one stops, while the work the user started goes on. */

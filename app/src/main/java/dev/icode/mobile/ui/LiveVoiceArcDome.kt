@@ -73,7 +73,7 @@ internal fun LiveVoiceArcDome(live: LiveVoiceState, onOpenChat: () -> Unit, modi
     val gateway = LocalICodeGateway.current
     val voice = LocalICodeSnapshot.current.voice
     val level by gateway.voiceLevel.collectAsState()
-    val micLive = voice.listening(VoiceFrom.Live) || live.transport == LiveVoiceTransport.OpenAiRealtime
+    val micLive = voice.listening(VoiceFrom.Live) || live.transport == LiveVoiceTransport.OpenAiRealtime || live.transport == LiveVoiceTransport.GeminiLive
     val accent by animateColorAsState(livePhaseColor(live.phase), tween(240), label = "orb-accent")
     val smoothLevel = animateFloatAsState(if (live.muted) 0f else level.coerceIn(0f, 1f), tween(60), label = "orb-level")
     val moving = remember { ValueAnimator.areAnimatorsEnabled() }

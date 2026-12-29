@@ -62,6 +62,10 @@ data class AgentPolicy(
     val floatingWindow: Boolean = false,
     /** Opt-in: asked to "show me", the assistant draws where to tap instead of tapping. */
     val showMe: Boolean = false,
+    /** Opt-in: live voice talks to Gemini Live on the user's Gemini key, and the screen goes with it. */
+    val geminiLive: Boolean = false,
+    /** Opt-in, with Gemini Live: it talks and watches, and the assistant's model does the phone work. */
+    val geminiPlanner: Boolean = false,
     /** Extra user-selected boundaries where the assistant must pause and hand over first (#71). */
     val extraHandOvers: Set<HandOverBoundary> = emptySet(),
     /** Free-form user operating instructions shared between Rules settings and every turn (#71). */

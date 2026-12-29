@@ -240,6 +240,13 @@ internal class AndroidPhoneControl(
         return end
     }
 
+    override suspend fun glance(): ByteArray? {
+        val service = PhoneService.current.value ?: return null
+        val app = service.rootInActiveWindow?.packageName?.toString().orEmpty()
+        if (PhoneRefusals.isSensitivePackage(app, null, own)) return null
+        return PhoneCapture.glance(service)
+    }
+
     override suspend fun clear() { service().overlays?.clearScreen() }
     override fun finish(what: PhoneFinish) { PhoneService.current.value?.overlays?.finish(what) }
 

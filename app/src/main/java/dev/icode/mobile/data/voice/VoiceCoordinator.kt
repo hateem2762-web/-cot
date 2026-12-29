@@ -1,5 +1,7 @@
 package dev.icode.mobile.data.voice
 
+import dev.icode.mobile.domain.voice.LiveVoiceTransport
+import dev.icode.mobile.data.voice.live.GeminiLiveHands
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -63,6 +65,8 @@ internal class VoiceCoordinator(
     private val stateHolder: ICodeStateHolder,
     private val scope: CoroutineScope,
     private val assistantBridge: LiveAssistantBridge = LiveAssistantBridge(),
+    /** Null while Gemini Live is off; otherwise what it acts with. */
+    private val geminiHands: () -> GeminiLiveHands? = { null },
 ) {
     private val app = context.applicationContext
     private val preferences = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -139,6 +143,7 @@ internal class VoiceCoordinator(
         stopAssistant = { assistantBridge.stop() },
         recordVoiceExchange = { u, a -> assistantBridge.recordExchange(u, a) },
         onLevel = { _level.value = it },
+        gemini = { geminiHands()?.let { geminiKey() to it } },
     )
 
     fun start() {
@@ -157,7 +162,13 @@ internal class VoiceCoordinator(
                 val turn = assistant.turn
                 if (turn != null && live != null) assistant.copy(turn = turn.copy(live = live)) else assistant
             }.collect { after ->
-                reader.next(before, after, if (voice.live.active) SpokenReplies.InBubble else voice.spoken).forEach(::cue)
+                // Gemini Live speaks for itself: the planner's answer is not read out over it.
+                val spoken = when {
+                    !voice.live.active -> voice.spoken
+                    voice.live.transport == LiveVoiceTransport.GeminiLive -> SpokenReplies.Off
+                    else -> SpokenReplies.InBubble
+                }
+                reader.next(before, after, spoken).forEach(::cue)
                 before = after
             }
         }
@@ -274,6 +285,10 @@ internal class VoiceCoordinator(
         File(app.noBackupFilesDir, OLD_MODELS).takeIf { it.exists() }?.deleteRecursively()
         if (OLD_KEYS.any(preferences::contains)) preferences.edit { OLD_KEYS.forEach(::remove) }
     }
+
+    private fun geminiKey(): String? = stateHolder.current.assistant.settings.providers
+        .firstOrNull { it.kind == AssistantProviderKind.Google && it.hasKey }
+        ?.let { assistantKeys.connection(it.id)?.apiKey }
 
     private fun assistantKey(id: String): String? = assistantKeys.connection(id)?.takeIf { it.kind == AssistantProviderKind.OpenAI }?.apiKey
 

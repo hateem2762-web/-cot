@@ -287,7 +287,9 @@ internal class VoiceCoordinator(
     }
 
     private fun geminiKey(): String? = stateHolder.current.assistant.settings.providers
-        .firstOrNull { it.kind == AssistantProviderKind.Google && it.hasKey }
+        .filter { it.hasKey }
+        // A Google provider, or one added by hand with Google's own Gemini address.
+        .let { all -> all.firstOrNull { it.kind == AssistantProviderKind.Google } ?: all.firstOrNull { "generativelanguage.googleapis.com" in it.baseUrl.orEmpty() } }
         ?.let { assistantKeys.connection(it.id)?.apiKey }
 
     private fun assistantKey(id: String): String? = assistantKeys.connection(id)?.takeIf { it.kind == AssistantProviderKind.OpenAI }?.apiKey

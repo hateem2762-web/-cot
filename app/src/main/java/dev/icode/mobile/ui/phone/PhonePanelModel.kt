@@ -1,5 +1,8 @@
 package dev.icode.mobile.ui.phone
 
+import dev.icode.mobile.ui.screens.tools.liveChoice
+import dev.icode.mobile.ui.screens.tools.LiveChoice
+import dev.icode.mobile.ui.LocalICodeSnapshot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +52,8 @@ internal fun FloatingHeaderModelPill(
         val id = agents.selectedModel[kind]
         agents.models[kind]?.firstOrNull { it.id == id }?.name ?: id?.substringAfterLast('/')
     }
-    val label = if (active != null) selectedModelName?.takeIf { it.isNotBlank() } ?: active.displayName
+    val liveOnly = active == null && LocalICodeSnapshot.current.agentPolicy.liveChoice == LiveChoice.Single
+    val label = if (liveOnly) "gemini-4-live" else if (active != null) selectedModelName?.takeIf { it.isNotBlank() } ?: active.displayName
     else state.settings.model?.id ?: "Choose model"
     Row(
         modifier = modifier
@@ -57,7 +61,7 @@ internal fun FloatingHeaderModelPill(
             .height(36.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(IcodeColors.TextPrimary.copy(alpha = PhonePanelTokens.TINT_PILL))
-            .clickable(role = Role.Button, onClickLabel = "Answerer: $label, change", onClick = onClick)
+            .clickable(enabled = !liveOnly, role = Role.Button, onClickLabel = "Answerer: $label, change", onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

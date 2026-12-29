@@ -1,5 +1,6 @@
 package dev.icode.mobile.ui.screens.settings
 
+import dev.icode.mobile.ui.screens.tools.LivePicker
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -189,6 +190,13 @@ fun AssistantProvidersScreen(actions: NavigationActions) {
                         PrimaryButton("Add Provider", { picking = true }, Modifier.fillMaxWidth())
                     }
                 } else {
+                    IcodeSection("Live voice") {
+                        SettingRow(
+                            "Gemini Live",
+                            Modifier.fillMaxWidth(),
+                            subtitle = "Uses your Google Gemini key below; no separate key",
+                        ) { LivePicker() }
+                    }
                     IcodeSection("Providers") {
                         settings.providers.forEach { provider ->
                             ProviderRow(provider, inUse = provider.id == settings.choice?.provider) { open(provider.id) }

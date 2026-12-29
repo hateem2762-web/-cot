@@ -64,7 +64,7 @@ internal class GeminiLiveSession(
 
     override suspend fun run(events: LiveTransportEvents) {
         if (apiKey.isNullOrBlank()) {
-            events.onError("Gemini Live needs a Google Gemini provider with its key in Assistant settings")
+            events.onError("Gemini Live needs a Google Gemini key: add it in Assistant settings, Providers")
             return
         }
         var reconnects = 0

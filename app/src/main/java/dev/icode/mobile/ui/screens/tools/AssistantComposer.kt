@@ -1,5 +1,6 @@
 package dev.icode.mobile.ui.screens.tools
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,8 @@ import dev.icode.mobile.ui.OnHeard
  * Reasoning pill, attachments, dictation, and morphing primary orb; Mode, Permissions, workspace
  * shortcut, and ContextMeter stay tucked in a quiet sub-rail below.
  */
+private const val OFF_ALPHA = 0.4f
+
 @Composable
 internal fun AssistantComposer(
     state: AssistantState,
@@ -74,6 +77,8 @@ internal fun AssistantComposer(
     val voice = snapshot.voice
     val agents = snapshot.codingAgents
     val externalAgent = agents.activeAgent != null
+    // Gemini Live by itself is the model: the picker for the chat's model is off meanwhile.
+    val liveOnly = !externalAgent && snapshot.agentPolicy.liveChoice == LiveChoice.Single
     var pendingVoice by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(gateway) {
@@ -131,11 +136,11 @@ internal fun AssistantComposer(
                     horizontalArrangement = Arrangement.spacedBy(IcodeSpacing.Space1),
                 ) {
                     IcodeCard(
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f, fill = false).alpha(if (liveOnly) OFF_ALPHA else 1f),
                         elevated = true,
                         shape = IcodeShapes.Small,
                         padding = PaddingValues(horizontal = IcodeSpacing.Space2, vertical = IcodeSpacing.Space1),
-                        onClick = onModels,
+                        onClick = if (liveOnly) ({}) else onModels,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -143,7 +148,7 @@ internal fun AssistantComposer(
                         ) {
                             ComposerAnswererIcon(state, agents)
                             Text(
-                                composerAnswererLabel(state, agents),
+                                if (liveOnly) "gemini-4-live" else composerAnswererLabel(state, agents),
                                 style = IcodeType.Caption.copy(color = IcodeColors.TextPrimary),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -152,7 +157,8 @@ internal fun AssistantComposer(
                             Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = IcodeColors.TextMuted, modifier = Modifier.size(IcodeSizes.IconSm))
                         }
                     }
-                    ComposerReasoningPill(state, agents)
+                    if (!liveOnly) ComposerReasoningPill(state, agents)
+                    if (!externalAgent) LivePicker()
                 }
                 ComposerMorphActions(state, voice, externalAgent, draft, canSend, onLiveVoice, onAskMic, onSend)
             }

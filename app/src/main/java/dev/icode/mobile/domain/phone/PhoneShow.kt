@@ -6,7 +6,14 @@ package dev.icode.mobile.domain.phone
  */
 data class PhoneMark(val from: PhoneBounds, val label: String, val to: PhoneBounds? = null, val arrow: Boolean = false)
 
+/** Why a drawing went away. */
+enum class PhoneShowEnd { Touched, Changed, Stopped, TimedOut }
+
 object PhoneShow {
+    private val STOP_WORDS = setOf("dur", "tamam", "kapat", "stop", "okay", "ok")
+
+    /** Only a stop word said by itself: a spoken sentence that merely holds one is not a command. */
+    fun isStop(heard: String): Boolean = heard.trim().trimEnd('.', '!').lowercase() in STOP_WORDS
     const val MAX_MARKS = 4
     private const val MAX_LABEL = 40
 

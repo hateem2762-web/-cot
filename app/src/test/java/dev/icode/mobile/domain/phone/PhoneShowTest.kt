@@ -13,6 +13,11 @@ class PhoneShowTest {
         assertEquals(PhoneShow.Target.Element(7), marks[2].to)
     }
 
+    @Test fun `only a stop word on its own stops the drawing`() {
+        assertEquals(true, PhoneShow.isStop(" Dur. "))
+        assertEquals(false, PhoneShow.isStop("tamam buna bas"))
+    }
+
     @Test fun `anything else, and more than four marks, is refused`() {
         assertNull(PhoneShow.parse("square 5"))
         assertNull(PhoneShow.parse("arrow 5"))

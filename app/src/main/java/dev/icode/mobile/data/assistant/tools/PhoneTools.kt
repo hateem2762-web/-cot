@@ -173,12 +173,12 @@ internal class PhoneTools(
                 PhoneMark(from, one.label, to, one.arrow)
             }
             shown = true
-            val touched = phone.show(marks)
-            if (!touched) {
-                "Shown for 10 seconds; the user did not touch the screen. Say in a few words what to do, and stop."
-            } else {
-                "The user touched the screen. If more steps are left, draw the next one with phone_show; if the goal is reached, say so and stop.\n\n" +
-                    screen(picture = false)
+            when (phone.show(marks)) {
+                PhoneShowEnd.TimedOut -> "Shown for 10 seconds; the user did not touch the screen. Say in a few words what to do, and stop."
+                PhoneShowEnd.Stopped -> "The user said stop. Do not draw again; answer in a word and stop."
+                PhoneShowEnd.Touched, PhoneShowEnd.Changed ->
+                    "The screen was touched or changed. If more steps are left, draw the next one with phone_show; if the goal is reached, say so and stop.\n\n" +
+                        screen(picture = false)
             }
         }
 

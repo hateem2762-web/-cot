@@ -258,13 +258,14 @@ internal class AndroidPhoneControl(
     override suspend fun openApp(name: String): String = if (floatingWindow()) openFloating(name) else if (smallScreen()) openSmall(name) else opened { intentLauncher?.openApp(name)?.also { recordApp(it.launchedPackage) }?.summary ?: launcher.openAppWithPackage(name).also { recordApp(it.second) }.first }
     override suspend fun openLink(link: String): String = opened { intentLauncher?.openLink(link)?.summary ?: launcher.openLink(link) }.also { recordApp(PhoneService.current.value?.rootInActiveWindow?.packageName?.toString()) }
     override suspend fun openSettings(name: String, app: String?): String = opened { recordApp(SETTINGS_PKG); intentLauncher?.openSettings(name, app)?.summary ?: launcher.openSettings(name, app) }
-    override suspend fun show(marks: List<PhoneMark>): Boolean {
-        if (PhoneSmallScreen.current != null) throw PhoneException("Close the small screen first: drawing works on the main screen")
+    override suspend fun show(marks: List<PhoneMark>): PhoneShowEnd {
         clear()
-        val started = SystemClock.uptimeMillis()
-        val touched = PhoneShowOverlay.show(service(), marks)
-        if (touched) lastSettledAt = PhoneSettler.settle(SystemClock.uptimeMillis(), PhoneSettler.Profile.Navigation)
-        return touched
+        // With the small screen open the marks are places on it: draw them where its window shows them.
+        val small = PhoneSmallScreen.current
+        val drawn = if (small == null) marks else marks.map { it.copy(from = small.onMain(it.from), to = it.to?.let { to -> small.onMain(to) }) }
+        val end = PhoneShowOverlay.show(service(), drawn)
+        if (end == PhoneShowEnd.Touched || end == PhoneShowEnd.Changed) lastSettledAt = PhoneSettler.settle(SystemClock.uptimeMillis(), PhoneSettler.Profile.Navigation)
+        return end
     }
 
     override suspend fun clear() { if (PhoneSmallScreen.current == null) service().overlays?.clearScreen() }

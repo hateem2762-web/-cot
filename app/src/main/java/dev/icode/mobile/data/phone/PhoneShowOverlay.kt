@@ -1,18 +1,28 @@
 package dev.icode.mobile.data.phone
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import dev.icode.mobile.domain.phone.PhoneMark
+import dev.icode.mobile.domain.phone.PhoneShow
+import dev.icode.mobile.domain.phone.PhoneShowEnd
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -20,6 +30,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -28,10 +41,14 @@ internal object PhoneShowOverlay {
     private const val ORANGE = 0xFFFF7A00.toInt()
     private const val SHOWN_MILLIS = 10_000L
 
-    /** Draws [marks] until the user touches the screen, 10 seconds pass, or the turn is stopped. True on a touch. */
+    /** Long enough for the windows' own events to pass before a change of screen counts. */
+    private const val GRACE_MILLIS = 700L
+
+    /** Draws [marks] until a touch, a new window, a spoken "dur", 10 seconds, or the turn being stopped. */
     @SuppressLint("ClickableViewAccessibility")
-    suspend fun show(service: AccessibilityService, marks: List<PhoneMark>): Boolean {
-        val touched = CompletableDeferred<Unit>()
+    suspend fun show(service: AccessibilityService, marks: List<PhoneMark>): PhoneShowEnd {
+        val ended = CompletableDeferred<PhoneShowEnd>()
+        var recognizer: SpeechRecognizer? = null
         val manager = service.getSystemService(WindowManager::class.java)
         val drawing = Marks(service, marks)
         // An empty one-pixel window that only hears that the screen was touched somewhere else.
@@ -46,18 +63,68 @@ internal object PhoneShowOverlay {
                     ).apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS },
                 )
                 ear.setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_OUTSIDE || event.actionMasked == MotionEvent.ACTION_DOWN) touched.complete(Unit)
+                    if (event.actionMasked == MotionEvent.ACTION_OUTSIDE || event.actionMasked == MotionEvent.ACTION_DOWN) ended.complete(PhoneShowEnd.Touched)
                     false
                 }
                 manager.addView(ear, params(1, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL))
             }
-            return withTimeoutOrNull(SHOWN_MILLIS) { touched.await() } != null
+            withContext(Dispatchers.Main) { recognizer = listenForStop(service) { ended.complete(PhoneShowEnd.Stopped) } }
+            return coroutineScope {
+                val watch = launch {
+                    delay(GRACE_MILLIS)
+                    val before = (service as? PhoneService)?.lastWindowChange ?: return@launch
+                    while (true) {
+                        delay(200)
+                        if (service.lastWindowChange != before) ended.complete(PhoneShowEnd.Changed)
+                    }
+                }
+                (withTimeoutOrNull(SHOWN_MILLIS) { ended.await() } ?: PhoneShowEnd.TimedOut).also { watch.cancel() }
+            }
         } finally {
             withContext(NonCancellable + Dispatchers.Main) {
+                runCatching { recognizer?.destroy() }
                 runCatching { manager.removeViewImmediate(drawing) }
                 runCatching { manager.removeViewImmediate(ear) }
             }
         }
+    }
+
+    /** Listens for "dur" or "tamam" while the drawing is up; null without a recognizer or the microphone. */
+    private fun listenForStop(context: Context, stop: () -> Unit): SpeechRecognizer? {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) return null
+        return runCatching {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            var restarts = 0
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                fun hear(results: Bundle?): Boolean {
+                    val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    return heard.firstOrNull()?.let(PhoneShow::isStop) == true
+                }
+
+                // A few more tries after silence or other words; a recognizer that keeps failing is left alone.
+                fun again() {
+                    if (restarts++ < 3) runCatching { recognizer.startListening(intent) }
+                }
+
+                override fun onResults(results: Bundle?) = if (hear(results)) stop() else again()
+                override fun onPartialResults(partialResults: Bundle?) {
+                    if (hear(partialResults)) stop()
+                }
+                override fun onError(error: Int) = again()
+                override fun onReadyForSpeech(params: Bundle?) = Unit
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+            recognizer.startListening(intent)
+            recognizer
+        }.getOrNull()
     }
 
     private fun params(size: Int, flags: Int) = WindowManager.LayoutParams(

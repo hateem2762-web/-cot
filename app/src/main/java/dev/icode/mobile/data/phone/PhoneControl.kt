@@ -2,6 +2,7 @@ package dev.icode.mobile.data.phone
 
 import dev.icode.mobile.domain.phone.PhoneException
 import dev.icode.mobile.domain.phone.PhoneMark
+import dev.icode.mobile.domain.phone.PhoneShowEnd
 import dev.icode.mobile.domain.phone.ClipboardRequest
 import dev.icode.mobile.domain.phone.ClipboardResult
 import dev.icode.mobile.domain.phone.ControlLayer
@@ -173,8 +174,8 @@ internal interface PhoneControl {
     /** The screen made the turn's before an act: iCode's floating panel out of its way, or waited for while the user looks at it. */
     suspend fun clear()
 
-    /** Draws [marks] over the screen until the user touches it or 10 seconds pass; true on a touch. */
-    suspend fun show(marks: List<PhoneMark>): Boolean = throw PhoneException("This phone cannot draw on the screen")
+    /** Draws [marks] over the screen until a touch, a new window, "dur" or 10 seconds. */
+    suspend fun show(marks: List<PhoneMark>): PhoneShowEnd = throw PhoneException("This phone cannot draw on the screen")
 
     /** What the user sees once the work is done ([PhoneFinish]). */
     fun finish(what: PhoneFinish)

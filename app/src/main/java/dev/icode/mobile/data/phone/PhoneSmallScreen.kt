@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import dev.icode.mobile.data.phone.shizuku.ShizukuShell
+import dev.icode.mobile.domain.phone.PhoneBounds
 import dev.icode.mobile.domain.phone.PhoneException
 import dev.icode.mobile.domain.phone.PhoneRefusals
 import dev.icode.mobile.domain.phone.ShizukuState
@@ -56,6 +57,14 @@ internal object PhoneSmallScreen {
         suspend fun input(arguments: String): Boolean {
             if (PhoneRefusals.isSensitivePackage(packageName, null, own)) return false
             return shizuku.input("-d $displayId $arguments")
+        }
+
+        /** A place on the small display as the place on the main screen where the window shows it. */
+        suspend fun onMain(bounds: PhoneBounds): PhoneBounds = withContext(Dispatchers.Main) {
+            val at = IntArray(2).also(view::getLocationOnScreen)
+            fun x(value: Int) = at[0] + value * view.width / WIDTH
+            fun y(value: Int) = at[1] + value * view.height / HEIGHT
+            PhoneBounds(x(bounds.left), y(bounds.top), x(bounds.right), y(bounds.bottom))
         }
 
         suspend fun picture(): Bitmap? = withContext(Dispatchers.Main) { view.getBitmap(WIDTH, HEIGHT) }

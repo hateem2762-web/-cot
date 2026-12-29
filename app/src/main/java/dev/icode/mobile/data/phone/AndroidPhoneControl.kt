@@ -3,6 +3,7 @@ package dev.icode.mobile.data.phone
 import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import dev.icode.mobile.data.phone.shizuku.FloatLauncher
 import dev.icode.mobile.data.phone.shizuku.ShizukuShell
 import dev.icode.mobile.domain.PhoneBatchCapacity
 import dev.icode.mobile.domain.phone.*
@@ -291,11 +292,19 @@ internal class AndroidPhoneControl(
         val app = (found as? PhonePlaces.Found.One)?.value ?: throw PhoneException("No single app called “$name” is installed")
         PhoneSmallScreen.close()
         val started = SystemClock.uptimeMillis()
-        val result = shizuku.run("am start --windowingMode 5 -f 0x10000000 -n '${app.packageName}/${app.activity}'")
+        val component = "${app.packageName}/${app.activity}"
+        val apk = service().applicationInfo.sourceDir
+        // First a window that stays on top; if the phone refuses that, the ordinary floating window.
+        val pinned = shizuku.run("CLASSPATH='$apk' app_process /system/bin ${FloatLauncher::class.java.name} '$component'")
             ?: throw PhoneException("The floating window needs Shizuku running and allowed for iCode")
-        if (!result.ok || result.text.contains("Error:") || result.error.contains("Exception")) {
-            throw PhoneException("This phone did not open ${app.label} in a floating window: ${result.error.ifBlank { result.text }.take(300)}")
+        val onTop = pinned.text.trim().lines().lastOrNull() == "OK"
+        if (!onTop) {
+            val result = shizuku.run("am start --windowingMode 5 -f 0x10000000 -n '$component'")
+            if (result == null || !result.ok || result.text.contains("Error:") || result.error.contains("Exception")) {
+                throw PhoneException("This phone did not open ${app.label} in a floating window: ${result?.error?.ifBlank { result.text }.orEmpty().take(300)}")
+            }
         }
+        val note = if (onTop) "" else " It will not stay on top; tell the user why: ${pinned.text.ifBlank { pinned.error }.trim().take(200)}"
         recordApp(app.packageName)
         lastRead = null
         lastSettledAt = PhoneSettler.settle(started, PhoneSettler.Profile.Navigation)
@@ -310,7 +319,7 @@ internal class AndroidPhoneControl(
             "Opened ${app.label}, but it came up full screen, not floating. Tell the user: close it from recent apps and try again, " +
                 "with freeform windows turned on in Developer options."
         } else {
-            "Opened ${app.label} in a floating window"
+            "Opened ${app.label} in a floating window.$note"
         }
     }
 

@@ -37,3 +37,6 @@
 -keep class * extends androidx.work.ListenableWorker { <init>(...); }
 -keep class * extends androidx.work.InputMerger { <init>(); }
 -keep class io.ktor.client.engine.** implements io.ktor.client.HttpClientEngineContainer { *; }
+
+# Started by name from a shell command (floating window that stays on top).
+-keep class dev.icode.mobile.data.phone.shizuku.FloatLauncher { public static void main(java.lang.String[]); }

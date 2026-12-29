@@ -54,7 +54,7 @@ class PhonePolicyPresetsTest {
 
     @Test
     fun `summary formats presets and custom combinations accurately`() {
-        assertEquals("Balanced · 4 confirm", PhonePolicyPresets.summary(AgentPolicy()))
+        assertEquals("Balanced · 2 silent", PhonePolicyPresets.summary(AgentPolicy()))
         assertEquals(
             "Strict · 9 confirm · 1 blocked",
             PhonePolicyPresets.summary(AgentPolicy(phoneTiers = PhonePolicyPreset.Strict.tiers)),

@@ -87,7 +87,7 @@ class AgentPolicyTest {
         val setTool = SetAgentPolicyTool(coordinator)
 
         assertTrue(setTool.asksAlways)
-        assertTrue(getTool.run(JSONObject()).contains("check_in_steps: 40"))
+        assertTrue(getTool.run(JSONObject()).contains("check_in_steps: 200"))
 
         val updatedText = setTool.run(JSONObject().put("check_in_steps", 75))
         assertEquals(75, coordinator.current.checkInSteps)
@@ -242,8 +242,8 @@ class AgentPolicyTest {
         val getTool = GetAgentPolicyTool(coordinator)
         val setTool = SetAgentPolicyTool(coordinator)
 
-        assertEquals(ControlTier.Confirm, coordinator.current.tierFor(PhonePolicyCategory.ClipboardRead))
-        assertTrue(getTool.run(JSONObject()).contains("clipboard_read: confirm"))
+        assertEquals(ControlTier.Notify, coordinator.current.tierFor(PhonePolicyCategory.ClipboardRead))
+        assertTrue(getTool.run(JSONObject()).contains("clipboard_read: notify"))
 
         coordinator.handle(AgentPolicyIntent.SetPhoneCapabilityTier(PhonePolicyCategory.PackageCatalog, ControlTier.Never))
         val reopened = AgentPolicyCoordinator(prefs, ICodeStateHolder()).also { it.start() }
@@ -257,7 +257,7 @@ class AgentPolicyTest {
         assertTrue(updated.contains("clipboard_read: free"))
 
         coordinator.handle(AgentPolicyIntent.ResetPhoneCapabilityTiers)
-        assertEquals(ControlTier.Confirm, coordinator.current.tierFor(PhonePolicyCategory.ClipboardRead))
+        assertEquals(ControlTier.Notify, coordinator.current.tierFor(PhonePolicyCategory.ClipboardRead))
         assertEquals(ControlTier.Notify, coordinator.current.tierFor(PhonePolicyCategory.PackageCatalog))
     }
 

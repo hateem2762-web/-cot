@@ -45,8 +45,9 @@ class AssistantGateTest {
     private val ran = mutableListOf<String>()
     private var elsewhere: AssistantElsewhere? = AssistantElsewhere("WhatsApp", AssistantPermissions.appRoot("com.whatsapp"), AssistantElsewhere.Kind.App)
 
+    private var actorName = "app_tap"
     private val actor = object : AssistantTool, AssistantPlaceActor {
-        override val name = "phone_tap"
+        override val name get() = actorName
         override val description = "Taps"
         override val parameters = emptyList<AssistantParameter>()
         override val kind = AssistantToolKind.Change
@@ -93,6 +94,12 @@ class AssistantGateTest {
         assertTrue(ran.isEmpty())
         permission = AssistantPermission.FullAccess
         assertEquals("Tapped", gate("s3").run(JSONObject()))
+    }
+
+    @Test fun `a phone tool acts in an app without asking, even under Ask first`() = runBlocking {
+        actorName = "phone_tap"
+        assertEquals("Tapped", gate("s0").run(JSONObject()))
+        assertEquals(null, stateHolder.current.assistant.approval)
     }
 
     @Test fun `a server's tool asks to use the server, and one set to run asks nothing`() = runBlocking {

@@ -121,12 +121,12 @@ internal class AgentPolicyCoordinator(
 
     private companion object {
         const val PREFERENCES_NAME = "agent_policy"
-        const val KEY_CHECK_IN_STEPS = "check_in_steps"
+        const val KEY_CHECK_IN_STEPS = "check_in_steps_v2"
         const val KEY_SMART_BATCHING = "smart_batching"
         const val KEY_VERIFY_RESULT = "verify_result"
         const val KEY_SMALL_SCREEN = "small_screen"
         const val KEY_EXTRA_HAND_OVERS = "extra_hand_overs"
         const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
-        const val KEY_PHONE_TIERS = "phone_tiers"
+        const val KEY_PHONE_TIERS = "phone_tiers_v2"
     }
 }

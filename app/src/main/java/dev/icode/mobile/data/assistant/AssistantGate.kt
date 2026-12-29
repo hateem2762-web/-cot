@@ -85,7 +85,10 @@ internal class AssistantGate(
             actsIn != null -> AssistantToolKind.Read
             else -> actor.placeless
         }
-        val asks = AssistantPermissions.ask(permission(), kind, outside.isNotEmpty() || elsewhere != null, forceConfirm)
+        // Opening and operating apps on the phone runs without asking, in every mode. A category the user
+        // set to Confirm, and reaching files outside the workspace, still ask.
+        val phoneFree = category != null && !forceConfirm && outside.isEmpty()
+        val asks = if (phoneFree) null else AssistantPermissions.ask(permission(), kind, outside.isNotEmpty() || elsewhere != null, forceConfirm)
         if (asks != null) {
             val call = calling() ?: throw AssistantToolException("Nothing to ask about")
             val reach = when {

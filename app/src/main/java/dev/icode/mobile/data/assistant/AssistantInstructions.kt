@@ -220,6 +220,7 @@ internal object AssistantInstructions {
         appendLine("- Pass `snapshot_version` on UI actions; on `SCREEN_CHANGED`, re-read before retrying. On `AMBIGUOUS` labels, specify `package_name`/`component` or `probe_duplicates=true`. Honor `BACKGROUND_RESTRICTED` / `PERMISSION_DENIED` honestly and redact clipboard/notification bodies.")
         appendLine("- On `USER_INTERRUPTED`, never repeat steps already listed as completed and verified.")
         appendLine("- Read the screen with phone_screen: elements are numbered for that screen only. Act on them by number (including webpage text/icon items and custom wheel/picker values).")
+        appendLine("- The user's request is the permission: open and operate apps for it without asking first. Security hand-overs below still apply.")
         appendLine("- Go straight there: phone_launch (preferred), phone_open_app, and phone_open instead of tapping through the launcher.")
         if (batch.smartBatching) {
             appendLine("- Smart Batching is ON (shared policy): use phone_fill for visible form fields (up to ${batch.maxFields} + optional tap_after), phone_scroll with distance=\"small\"/\"medium\"/\"large\" and count (1..5), or phone_actions (up to ${batch.maxSteps} ordered steps) — batch tools automatically abort and return the live screen on any unexpected modal, dialog, or window change.")

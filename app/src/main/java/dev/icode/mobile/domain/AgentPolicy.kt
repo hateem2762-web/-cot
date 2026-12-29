@@ -80,7 +80,7 @@ data class AgentPolicy(
     companion object {
         const val MIN_CHECK_IN_STEPS = 5
         const val MAX_CHECK_IN_STEPS = 200
-        const val DEFAULT_CHECK_IN_STEPS = 40
+        const val DEFAULT_CHECK_IN_STEPS = 200
         const val AUTO_COMPACT_PERCENT = 80
         const val MAX_CUSTOM_INSTRUCTIONS = 2_000
 
